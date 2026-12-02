@@ -77,3 +77,26 @@ test("decodes legacy N0R reflectivity from AF1F run-length radial data", () => {
   assert.deepEqual(decoded.radialPackets[0].radials[0].bins,[2,2,2,2]);
   assert.ok(Math.abs(decoded.radialPackets[0].rangeScale-1)<0.01);
 });
+
+function fromBase64(value) {
+  return Uint8Array.from(Buffer.from(value,"base64"));
+}
+const archiveFixtures={
+  "N0R": "U0RVUzU2IEtTR1ggMTkxNjAyDQ0KTjBSTktYDQ0KABMyIgAA4cUAAADyAhwAAAAD//8AAICX//42zwQcABMAAgAMGMMASjIiAADhlTIiAADhtAAAAAAAAQAFgAIABQAKAA8AFAAZAB4AIwAoAC0AMgA3ADwAQQBGAEsAPAAAAAAAAEFUT64AAAAAAAAAPAAAAAAAAAAA//8AAQAAAHoAAf//AAAAcK8fAAAA5gEAARgD5wABACsMjgAK8PDwsDEgISMUEzQVNhcmFSQTFBMUExQzEiASFhcWEhAREDEyExRFFBMSExGQYRY5GxoXFmQVQxQTNBMSUyQzEjESIVAREBEiYyIREoMiExIR8BBCExI=",
+  "N0V": "U0RVUzU2IEtTR1ggMTkxNjAyDQ0KTjBWTktYDQ0KABsyIgAA4dQAAAD0AhwAAAAD//8AAICX//42zwQcABsAAgAMGMgASjIiAADhlTIiAADhxgAAAAAAAQAFgAIBPAEtAR4BFAEKAQUBAQAAAgUCCgIUAh4CLQI8gAP/vwBTAAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAA//8AAQAAAHwAAf//AAAAcq8fAAAA5gEAARgD5wABACwM9gAKMBo/EB8wLxsqIBoQKxAbHyAvEB8bL/AQTxofGhsv+xovayAqMHsgHDsaOxxbHDssGywrLBscixorSisYTxovEB8wLyAfIB8QLxAfSx8bTztwWhv/zxs/AA==",
+  "N0S": "U0RVUzU2IEtTR1ggMTkxNjAyDQ0KTjBTTktYDQ0KADgyIgAA4dQAAAD2AhwAAAAD//8AAICX//42zwQcADgAAgAMGMwASjIiAADhlTIiAADh04AAgAAAAQAFgAIBMgEoAR4BFgEKAQUBAQAAAgUCCgIWAh4CKAIygAP/tQBJ//8d7wDyB/GAAAAAAAAAPAAAAAAAAAAA//8AAQAAAH4AAf//AAAAdK8fAAAA5gAAAAAD5wABAC0M9gAKIBcYXxA/FRYXGCAYORAaHxBPGRov8E84KR8YOSopGilKKR8ZKkkQGSggiRU6GRoZ+qopGikYKVgpJT8nTxAXPxAvIBgZLxAaGTopPxocKWAaKBknGP+/KS8Q",
+  "NSP": "U0RVUzY2IEtTR1ggMTkxNjAyDQ0KTlNQTktYDQ0KABwyIgAA4dQAAADQAhwAAAAD//8AAICX//42zwQcABwAAgAMGN0ASjIiAADhlTIiAADhxgAAAAAAAQAFgAIAAAAEAAgADAAQABSAA4AAgACAAIAAgACAAIAAgAAAEwAAAAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAA//8AAQAAAFgAAf//AAAATq8fAAAA8AEAARgD5wABABoM9gAKoBEiEbdQR3A3IIcVECESFDIxJ4AiFyAXERIRMiFgIUeAh0BHIRQTh/Dw8PBA9xcxEkeBZw=="
+};
+
+for (const [product,encoded] of Object.entries(archiveFixtures)) {
+  test(`decodes an extracted real KNKX ${product} radial sample`,()=>{
+    const parsed=parseLevel3(fromBase64(encoded));
+    assert.equal(parsed.header.site3,"NKX");
+    assert.equal(parsed.product.abbreviation,product);
+    assert.equal(parsed.radialPackets.length,1);
+    assert.equal(parsed.radialPackets[0].encoding,"rle4");
+    assert.equal(parsed.radialPackets[0].numberRadials,1);
+    assert.equal(parsed.radialPackets[0].radials.length,1);
+    assert.equal(parsed.radialPackets[0].radials[0].bins.length,parsed.radialPackets[0].numberBins);
+  });
+}
