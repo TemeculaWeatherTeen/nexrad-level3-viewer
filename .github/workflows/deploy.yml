@@ -20,7 +20,7 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm test
-      - run: npm run build
+      - run: npm run build\n        env:\n          VITE_MAPTILER_KEY: ${{ secrets.VITE_MAPTILER_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
