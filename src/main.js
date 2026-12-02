@@ -70,7 +70,8 @@ document.querySelector("#app").innerHTML = `
 </main>
 <footer><span>NEXRAD LEVEL III VIEWER · OPEN SOURCE</span><span>Local browser processing · NOAA Level III format</span></footer>`;
 
-const fileInput=$("fileInput"), dropzone=$("dropzone");\n$("geoInput").addEventListener("change",e=>loadGeoJSON([...e.target.files]));
+const fileInput=$("fileInput"), dropzone=$("dropzone");
+$("geoInput").addEventListener("change",e=>loadGeoJSON([...e.target.files]));
 fileInput.addEventListener("change",e=>addFiles([...e.target.files]));
 dropzone.addEventListener("dragover",e=>{e.preventDefault();dropzone.classList.add("drag");});
 dropzone.addEventListener("dragleave",()=>dropzone.classList.remove("drag"));
