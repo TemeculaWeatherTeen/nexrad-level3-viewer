@@ -86,7 +86,7 @@ export function createPolarRadarLayer(L,parsed){
       pane.style.zIndex="350";
       pane.style.pointerEvents="none";
       pane.appendChild(canvas);
-      const gl=this._gl=canvas.getContext("webgl",{alpha:true,antialias:false,preserveDrawingBuffer:false});
+      const gl=this._gl=canvas.getContext("webgl",{alpha:true,antialias:true,preserveDrawingBuffer:false});
       if(!gl){canvas.remove();throw new Error("WebGL is unavailable in this browser.");}
 
       const program=this._program=gl.createProgram();
