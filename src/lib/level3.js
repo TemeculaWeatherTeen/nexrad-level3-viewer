@@ -196,8 +196,7 @@ function parseRleRadial(view,offset,product){
   const packetScale=view.getInt16(p,false)/1000;p+=2;
   const numberRadials=view.getInt16(p,false);p+=2;
   // AF1F scale is a display-pixel factor, not physical range. Legacy product bin spacing is product-defined.
-  const rangeNmi=({19:.54,20:1.1,21:2.2,25:.13,26:.27,27:.54,28:.13,29:.27,30:.54,56:.54})[product.code] || 0.54;
-  const rangeScale=rangeNmi*1.852;
+  const rangeScale=({19:1.0,20:2.0,25:0.25,26:0.5,27:1.0,28:0.25,29:0.5,30:1.0,56:1.0,78:1.0,79:1.0,80:1.0})[product.code] || 1.0;
   const radials=[];
   for(let r=0;r<numberRadials && p+6<=view.byteLength;r++){
     const rleLength=view.getInt16(p,false)*2;p+=2;
@@ -253,12 +252,13 @@ export function productLabel(parsed){
 export function valueLabel(parsed){
   const code=parsed?.product?.code;
   if([19,20,21].includes(code))return "Base reflectivity (16-level image categories; dBZ ranges)";
-  if([25,26,27].includes(code))return "Base radial velocity (16-level image categories; knots)";
+  if([25,26,27].includes(code))return "Base radial velocity (16-level categories)";
   if([28,29,30].includes(code))return "Spectrum width (16-level image categories)";
   if([94,153].includes(code))return "Reflectivity (dBZ)";
+  if([78,79,80].includes(code))return "Rainfall accumulation (16-level categories; see product text for thresholds)";
   if([99,154].includes(code))return "Radial velocity (m/s)";
   if(code===165)return "Hydrometeor class";
-  if(code===56)return "Storm-relative velocity (16-level image categories; knots)";
+  if(code===56)return "Storm-relative velocity (16-level categories)";
   return parsed?.header?.product || "Encoded Level III value";
 }
 export function decodeDisplayValue(parsed,raw){
@@ -270,15 +270,9 @@ export function decodeDisplayValue(parsed,raw){
     const clear=["ND","−28 to −24 dBZ","−24 to −20 dBZ","−20 to −16 dBZ","−16 to −12 dBZ","−12 to −8 dBZ","−8 to −4 dBZ","−4 to 0 dBZ","0 to 4 dBZ","4 to 8 dBZ","8 to 12 dBZ","12 to 16 dBZ","16 to 20 dBZ","20 to 24 dBZ","24 to 28 dBZ","28+ dBZ"];
     return (parsed.product.mode===1?clear:precip)[raw] || `Level ${raw}`;
   }
-  if(code===56){
-    const v=["ND","≤−50 kt","−50 to −40 kt","−40 to −30 kt","−30 to −22 kt","−22 to −10 kt","−10 to −5 kt","−5 to 0 kt","0 to 5 kt","5 to 10 kt","10 to 22 kt","22 to 30 kt","30 to 40 kt","40 to 50 kt","≥50 kt","Range folded"];
-    return v[raw] || `Level ${raw}`;
-  }
-  if([25,26,27].includes(code)){
-    const v=["ND","≤−64 kt","−64 to −50 kt","−50 to −36 kt","−36 to −26 kt","−26 to −20 kt","−20 to −10 kt","−10 to 0 kt","0 to 10 kt","10 to 20 kt","20 to 26 kt","26 to 36 kt","36 to 50 kt","50 to 64 kt","≥64 kt","Range folded"];
-    return v[raw] || `Level ${raw}`;
-  }
-  if([28,29,30].includes(code))return `Spectrum-width level ${raw}`;
+  if(code===56)return raw===0?"No data":raw===15?"Range folded":`Storm-relative velocity category ${raw} (16-level)`;
+  if([25,26,27].includes(code))return raw===0?"No data":raw===15?"Range folded":`Velocity category ${raw} (16-level)`;
+  if([28,30].includes(code))return raw===0?"No data":`Spectrum-width category ${raw} (8-level)`;
   if([99,154].includes(code))return `${Number(raw).toFixed(1)} m/s`;
   return raw;
 }
@@ -297,8 +291,12 @@ export function radarColor(parsed,value){
     const colors=["#000000","#9c9c9c","#767676","#ffaaad","#ee8c8c","#c97070","#00fb90","#00bb00","#ffff70","#d0d060","#ff6060","#da0000","#ae0000","#0000ff","#ffffff","#e700ff"];
     return colors[Math.max(0,Math.min(15,Math.round(value)))];
   }
-  if([28,29,30].includes(code)){
-    const colors=["#24206b","#354b9b","#3869bd","#328bc1","#32a8a7","#43b66d","#8fbe42","#d8c43d","#e6a337","#dc7935","#c94d42","#a73e69","#813d8c","#693d9e","#a6a6a6","#ffffff"];
+  if([28,30].includes(code)){
+    const colors=["#000000","#3b4cc0","#3288bd","#20a486","#8cba4a","#e6c229","#e07b27","#c42b31"];
+    return colors[Math.max(0,Math.min(7,Math.round(value)))];
+  }
+  if([78,79,80].includes(code)){
+    const colors=["#000000","#b9e7ff","#65c8ff","#2585df","#22a65a","#8cc63e","#e5d52a","#f4a126","#ed6a24","#d93625","#a61c45","#bb4acb","#8136ad","#5145a8","#d9d9d9","#ffffff"];
     return colors[Math.max(0,Math.min(15,Math.round(value)))];
   }
   if([99,154].includes(code)){
