@@ -5,6 +5,8 @@ import { loadArchive } from "./lib/archive.js";
 import { parseLevel3, drawPpi, productLabel, valueLabel, radarColor } from "./lib/level3.js";
 import { createPolarRadarLayer } from "./lib/webgl.js";
 
+const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY || "";
+
 const $ = id => document.getElementById(id);
 const state = { files:[], currentId:null, filtered:[], timer:null, map:null, radarLayer:null, siteMarker:null, rings:null, geoLayers:[], quadIds:[] };
 const PRODUCT_LABELS = {
@@ -280,30 +282,38 @@ function renderMap(parsed){
   if(!state.map)return;
   if(state.radarLayer){state.map.removeLayer(state.radarLayer);state.radarLayer=null;}
   const p=parsed.product,packet=parsed.radialPackets[0];
-  if(!packet){$("rangeInfo").textContent="";updateOverlays();return;}
+  if(!packet){$("rangeInfo").textContent="";$("parseStatus").textContent="NO RADIAL DATA";updateOverlays();return;}
   const rangeKm=Math.max(1,(packet.firstBin+packet.numberBins)*packet.rangeScale);
   const lat=p.latitude,lon=p.longitude;
-  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
-  let renderer="WebGL polar texture";
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)){
+    $("rangeInfo").textContent="Radar coordinates missing";
+    $("parseStatus").textContent="INVALID RADAR LOCATION";
+    return;
+  }
   try{
     state.radarLayer=createPolarRadarLayer(L,parsed).addTo(state.map);
+    state.map.setView([lat,lon],Math.max(5,Math.min(9,Math.floor(9-Math.log2(Math.max(1,rangeKm/120))))));
+    updateOverlays();
+    $("rangeInfo").textContent=`Max range ${rangeKm.toFixed(1)} km · ${packet.radials.length} radials · WEBGL POLAR TEXTURE`;
+    $("parseStatus").textContent="WEBGL ACTIVE";
+    setStatus("Radar rendered directly from polar bins using WebGL. No PNG fallback is used.");
   }catch(error){
-    renderer="high-resolution canvas fallback";
-    console.warn("WebGL radar renderer unavailable; using canvas fallback.",error);
-    const canvas=document.createElement("canvas");
-    const info=drawPpi(canvas,parsed,{size:1600});
-    const latSpan=info.rangeKm/111.32,lonSpan=info.rangeKm/(111.32*Math.max(.15,Math.cos(lat*Math.PI/180)));
-    state.radarLayer=L.imageOverlay(canvas.toDataURL("image/png"),[[lat-latSpan,lon-lonSpan],[lat+latSpan,lon+lonSpan]],{opacity:.96,interactive:false}).addTo(state.map);
+    console.error("WebGL radar renderer failed:",error);
+    $("rangeInfo").textContent="WebGL error: "+error.message;
+    $("parseStatus").textContent="WEBGL ERROR";
+    setStatus("WebGL rendering failed: "+error.message);
   }
-  state.map.setView([lat,lon],Math.max(5,Math.min(9,Math.floor(9-Math.log2(Math.max(1,rangeKm/120))))));
-  updateOverlays();
-  $("rangeInfo").textContent=`Max range ${rangeKm.toFixed(1)} km · ${packet.radials.length} radials · ${renderer}`;
 }
+
 function initMap(){
   state.map=L.map("map",{zoomControl:true,preferCanvas:true}).setView([32.9,-117.0],7);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{subdomains:"abcd",maxZoom:20,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(state.map);
+  const tileUrl=`https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${encodeURIComponent(MAPTILER_KEY)}`;
+  const tiles=L.tileLayer(tileUrl,{maxZoom:20,tileSize:256,crossOrigin:true,attribution:'© <a href="https://www.maptiler.com/copyright/">MapTiler</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(state.map);
+  tiles.on("tileerror",()=>setStatus("MapTiler tiles could not load. Check the VITE_MAPTILER_KEY GitHub secret and its allowed domains."));
+  if(!MAPTILER_KEY)setStatus("MapTiler key not configured. Add the VITE_MAPTILER_KEY GitHub Actions secret to load the dark basemap.");
   state.rings=L.layerGroup().addTo(state.map);
 }
+
 function updateOverlays(){
   if(!state.map)return;
   if(state.rings)state.rings.clearLayers();
