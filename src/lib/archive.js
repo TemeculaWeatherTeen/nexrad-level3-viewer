@@ -81,12 +81,14 @@ export function uncompressUnixZ(input) {
   };
   const readCode = () => {
     if (!group || codeIndex >= 8) {
-      if (pos + width > input.length) return -1;
-      group = input.subarray(pos, pos + width);
-      pos += width;
+      if (pos >= input.length) return -1;
+      const end = Math.min(pos + width, input.length);
+      group = input.subarray(pos, end);
+      pos = end;
       codeIndex = 0;
     }
     const bit = codeIndex * width;
+    if (bit + width > group.length * 8) return -1;
     const byte = bit >>> 3, shift = bit & 7;
     const packed = (group[byte] || 0) | ((group[byte + 1] || 0) << 8) | ((group[byte + 2] || 0) << 16);
     codeIndex++;
