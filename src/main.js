@@ -284,9 +284,11 @@ function renderMap(parsed){
   const rangeKm=Math.max(1,(packet.firstBin+packet.numberBins)*packet.rangeScale);
   const lat=p.latitude,lon=p.longitude;
   if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+  let renderer="WebGL polar texture";
   try{
     state.radarLayer=createPolarRadarLayer(L,parsed).addTo(state.map);
   }catch(error){
+    renderer="high-resolution canvas fallback";
     console.warn("WebGL radar renderer unavailable; using canvas fallback.",error);
     const canvas=document.createElement("canvas");
     const info=drawPpi(canvas,parsed,{size:1600});
@@ -295,7 +297,7 @@ function renderMap(parsed){
   }
   state.map.setView([lat,lon],Math.max(5,Math.min(9,Math.floor(9-Math.log2(Math.max(1,rangeKm/120))))));
   updateOverlays();
-  $("rangeInfo").textContent=`Max range ${rangeKm.toFixed(1)} km · ${packet.radials.length} radials · WebGL polar texture`;
+  $("rangeInfo").textContent=`Max range ${rangeKm.toFixed(1)} km · ${packet.radials.length} radials · ${renderer}`;
 }
 function initMap(){
   state.map=L.map("map",{zoomControl:true,preferCanvas:true}).setView([32.9,-117.0],7);
