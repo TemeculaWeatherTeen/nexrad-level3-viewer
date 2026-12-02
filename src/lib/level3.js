@@ -187,7 +187,11 @@ export function productLabel(parsed){
 }
 export function valueLabel(parsed){
   const code=parsed?.product?.code;
-  if([19,20,21].includes(code))return "Base reflectivity (16-level image categories; dBZ ranges)";\n  if([25,26,27].includes(code))return "Base radial velocity (16-level image categories; knots)";\n  if([28,29,30].includes(code))return "Spectrum width (16-level image categories)";\n  if([94,153].includes(code))return "Reflectivity (dBZ)";\n  if([99,154].includes(code))return "Radial velocity (m/s)";
+  if([19,20,21].includes(code))return "Base reflectivity (16-level image categories; dBZ ranges)";
+  if([25,26,27].includes(code))return "Base radial velocity (16-level image categories; knots)";
+  if([28,29,30].includes(code))return "Spectrum width (16-level image categories)";
+  if([94,153].includes(code))return "Reflectivity (dBZ)";
+  if([99,154].includes(code))return "Radial velocity (m/s)";
   if(code===165)return "Hydrometeor class";
   if(code===56)return "Storm-relative velocity (16-level image categories; knots)";
   return parsed?.header?.product || "Encoded Level III value";
@@ -196,7 +200,16 @@ export function decodeDisplayValue(parsed,raw){
   const code=parsed?.product?.code;
   if(raw===null || raw===undefined)return null;
   if(code===165)return HCA[raw] || `Class ${raw}`;
-  if(code===56)return `Level ${raw}`;
+  if([19,20,21].includes(code)){
+    const precip=["ND","5–10 dBZ","10–15 dBZ","15–20 dBZ","20–25 dBZ","25–30 dBZ","30–35 dBZ","35–40 dBZ","40–45 dBZ","45–50 dBZ","50–55 dBZ","55–60 dBZ","60–65 dBZ","65–70 dBZ","70–75 dBZ","75+ dBZ"];
+    const clear=["ND","−28 to −24 dBZ","−24 to −20 dBZ","−20 to −16 dBZ","−16 to −12 dBZ","−12 to −8 dBZ","−8 to −4 dBZ","−4 to 0 dBZ","0 to 4 dBZ","4 to 8 dBZ","8 to 12 dBZ","12 to 16 dBZ","16 to 20 dBZ","20 to 24 dBZ","24 to 28 dBZ","28+ dBZ"];
+    return (parsed.product.mode===1?clear:precip)[raw] || `Level ${raw}`;
+  }
+  if([25,26,27,56].includes(code)){
+    const v=["ND","≤−64 kt","−64 to −50 kt","−50 to −36 kt","−36 to −26 kt","−26 to −20 kt","−20 to −10 kt","−10 to 0 kt","0 to 10 kt","10 to 20 kt","20 to 26 kt","26 to 36 kt","36 to 50 kt","50 to 64 kt","≥64 kt","Range folded"];
+    return v[raw] || `Level ${raw}`;
+  }
+  if([99,154].includes(code))return `${Number(raw).toFixed(1)} m/s`;
   return raw;
 }
 export function radarColor(parsed,value){
@@ -206,22 +219,27 @@ export function radarColor(parsed,value){
     const colors={0:"#000000",10:"#00a64a",20:"#8b6b42",30:"#a7e5ff",40:"#d4f0ff",50:"#f0ffff",60:"#00d9ed",70:"#0072ff",80:"#a800d9",90:"#a6d600",100:"#f2dc00",110:"#ff9700",120:"#e51c23",140:"#b0b0b0",150:"#ffffff"};
     return colors[value] || "#c7c7c7";
   }
-  if(code===56){
-    const colors=["#8d40a8","#7043c0","#3b64db","#318dd9","#29b8cb","#45c6a2","#8bcf75","#d6d65d","#f3d64e","#f3a348","#e97948","#d94b55","#bd3d70","#963f84","#783d90","#58306f"];
+  if([25,26,27,56].includes(code)){
+    const colors=["#000000","#00e0ff","#0080ff","#320096","#00fb90","#00bb99","#008f00","#cdc99f","#767676","#f88700","#ffcf00","#ffff00","#ae0000","#d07000","#ff0000","#77007d"];
     return colors[Math.max(0,Math.min(15,Math.round(value)))];
   }
-  if(code===94){
-    const stops=[
-      [-10,[110,110,110]],[0,[120,120,120]],[5,[0,190,255]],[10,[0,130,255]],
-      [15,[0,220,0]],[20,[0,160,0]],[25,[0,100,0]],[30,[255,255,0]],
-      [35,[255,190,0]],[40,[255,120,0]],[45,[255,0,0]],[50,[200,0,0]],
-      [55,[255,0,255]],[60,[150,0,180]],[65,[255,255,255]],[70,[180,180,180]]
-    ];
+  if([19,20,21].includes(code)){
+    const colors=["#000000","#9c9c9c","#767676","#ffaaad","#ee8c8c","#c97070","#00fb90","#00bb00","#ffff70","#d0d060","#ff6060","#da0000","#ae0000","#0000ff","#ffffff","#e700ff"];
+    return colors[Math.max(0,Math.min(15,Math.round(value)))];
+  }
+  if([99,154].includes(code)){
+    const v=Math.max(-63.5,Math.min(63,Number(value))),t=(v+63.5)/126.5;
+    const a=t<.5?[0,224,255]:[255,207,0],b=t<.5?[0,143,0]:[255,0,0],u=t<.5?t*2:(t-.5)*2;
+    const rgb=a.map((x,i)=>Math.round(x+(b[i]-x)*u));
+    return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+  }
+  if([94,153].includes(code)){
+    const stops=[[-10,[110,110,110]],[0,[120,120,120]],[5,[0,190,255]],[10,[0,130,255]],[15,[0,220,0]],[20,[0,160,0]],[25,[0,100,0]],[30,[255,255,0]],[35,[255,190,0]],[40,[255,120,0]],[45,[255,0,0]],[50,[200,0,0]],[55,[255,0,255]],[60,[150,0,180]],[65,[255,255,255]],[70,[180,180,180]]];
     let left=stops[0],right=stops[stops.length-1];
     for(let i=1;i<stops.length;i++){if(value<=stops[i][0]){left=stops[i-1];right=stops[i];break;}}
     const t=Math.max(0,Math.min(1,(value-left[0])/(right[0]-left[0])));
-    const c=left[1].map((v,i)=>Math.round(v+(right[1][i]-v)*t));
-    return `rgb(${c[0]},${c[1]},${c[2]})`;
+    const rgb=left[1].map((v,i)=>Math.round(v+(right[1][i]-v)*t));
+    return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
   }
   const palette=["#172554","#1d4ed8","#06b6d4","#22c55e","#eab308","#f97316","#dc2626","#a855f7"];
   return palette[Math.max(0,Math.min(7,Math.floor(Number(value)||0)))];
