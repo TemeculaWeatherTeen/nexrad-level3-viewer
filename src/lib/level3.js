@@ -142,11 +142,15 @@ function parseDigitalRadial(view,offset,product){
     for(let i=0;i<count;i++) raw[i]=view.getUint8(p+i);
     p+=bytesInRadial;
     const bins=Array.from(raw,value=>{
-      if(product.code===94){
+      if([94,153].includes(product.code)){
         if(value<=1)return null;
         return product.plot.minimumDataValue + value*product.plot.dataIncrement;
       }
-      if(product.code===165) return value;
+      if([99,154].includes(product.code)){
+        if(value<=1)return null;
+        return (value-129)*0.5;
+      }
+      if(product.code===165)return value;
       return value;
     });
     radials.push({startAngle,angleDelta,bins,raw});
@@ -160,8 +164,11 @@ function parseRleRadial(view,offset,product){
   const numberBins=view.getInt16(p,false);p+=2;
   const iSweepCenter=view.getInt16(p,false);p+=2;
   const jSweepCenter=view.getInt16(p,false);p+=2;
-  const rangeScale=view.getInt16(p,false)/1000;p+=2;
+  const packetScale=view.getInt16(p,false)/1000;p+=2;
   const numberRadials=view.getInt16(p,false);p+=2;
+  // AF1F scale is a display-pixel factor, not physical range. Legacy product bin spacing is product-defined.
+  const rangeNmi=({19:.54,20:1.1,21:2.2,25:.13,26:.27,27:.54,28:.13,29:.27,30:.54,56:.54})[product.code] || 0.54;
+  const rangeScale=rangeNmi*1.852;
   const radials=[];
   for(let r=0;r<numberRadials && p+6<=view.byteLength;r++){
     const rleLength=view.getInt16(p,false)*2;p+=2;
@@ -171,7 +178,7 @@ function parseRleRadial(view,offset,product){
     const bins=[];
     for(let i=0;i<rleLength;i++){
       const value=view.getUint8(p+i),run=value>>4,level=value&15;
-      for(let n=0;n<run;n++) bins.push(level);
+      for(let n=0;n<run;n++)bins.push(level);
     }
     p+=rleLength;
     radials.push({startAngle,angleDelta,bins:bins.slice(0,numberBins),raw:bins.slice(0,numberBins)});
