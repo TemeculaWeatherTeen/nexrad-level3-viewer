@@ -238,7 +238,7 @@ function renderMap(parsed){
   if(!state.map)return;
   if(state.radarLayer){state.map.removeLayer(state.radarLayer);state.radarLayer=null;}
   const p=parsed.product,packet=parsed.radialPackets[0];
-  if(!packet)return;
+  if(!packet){$("rangeInfo").textContent="";updateOverlays();return;}
   const canvas=document.createElement("canvas");
   const info=drawPpi(canvas,parsed,{size:1000});
   const lat=p.latitude,lon=p.longitude;
@@ -353,6 +353,9 @@ function clearFiles(){
   $("metadata").innerHTML="";$("inspection").textContent="No product selected.";$("parseStatus").textContent="WAITING FOR DATA";
   $("legend").innerHTML="<b>RADAR LEGEND</b><span>Load a supported radial product.</span>";$("rangeInfo").textContent="";
   if(state.radarLayer){state.map.removeLayer(state.radarLayer);state.radarLayer=null;}
+  if(state.siteMarker){state.map.removeLayer(state.siteMarker);state.siteMarker=null;}
+  if(state.rings)state.rings.clearLayers();
+  state.geoLayers.forEach(layer=>state.map.removeLayer(layer));state.geoLayers=[];
   $("mapMessage").textContent="Load a Level III radar file to begin.";$("jsonBtn").disabled=true;$("pngBtn").disabled=true;
   setStatus("File catalog cleared.");
 }
