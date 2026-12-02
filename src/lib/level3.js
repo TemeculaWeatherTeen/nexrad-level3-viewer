@@ -1,11 +1,24 @@
 import bzip from "seek-bzip";
 
 const PRODUCT_NAMES = {
-  19: "Base reflectivity", 20: "Long-range base reflectivity", 21: "Base reflectivity", 25: "Base velocity", 26: "Base velocity", 27: "Base velocity", 28: "Spectrum width", 29: "Spectrum width", 30: "Spectrum width", 56: "Storm-relative velocity", 58: "Storm tracking", 59: "Hail index",
-  61: "Tornado vortex signature", 62: "Storm structure", 78: "One-hour precipitation",
-  80: "Storm-total precipitation", 94: "Digital base reflectivity", 141: "Mesocyclone",
-  99: "Digital base velocity", 153: "Super-resolution digital base reflectivity", 154: "Super-resolution digital base velocity", 155: "Super-resolution spectrum width", 165: "Hydrometeor classification", 170: "Digital one-hour accumulation",
-  172: "Digital storm-total precipitation", 177: "Hybrid hydrometeor classification",
+  19:"Base reflectivity",20:"Long-range base reflectivity",21:"Base reflectivity",
+  25:"Base velocity",26:"Base velocity",27:"Base velocity",
+  28:"Base spectrum width",29:"Base spectrum width",30:"Base spectrum width",
+  37:"Composite reflectivity",38:"Composite reflectivity (long range)",
+  41:"Echo tops",47:"Wind product",48:"VAD wind profile",
+  56:"Storm-relative mean radial velocity",57:"Vertically integrated liquid",
+  58:"Storm tracking information",59:"Hail index",60:"Mesocyclone",
+  61:"Tornado vortex signature",62:"Storm structure",
+  65:"Low-layer composite reflectivity",66:"Mid-layer composite reflectivity",
+  67:"Low-layer composite reflectivity (AP removed)",74:"Radar coded message",
+  78:"One-hour precipitation accumulation",79:"Three-hour precipitation accumulation",
+  80:"Storm-total precipitation accumulation",81:"Hourly digital precipitation array",
+  82:"Supplemental precipitation data",90:"High-layer composite reflectivity",
+  94:"Digital base reflectivity",99:"Digital base velocity",
+  141:"Mesocyclone detection",153:"Super-resolution digital base reflectivity",
+  154:"Super-resolution digital base velocity",155:"Super-resolution spectrum width",
+  165:"Hydrometeor classification",170:"Digital one-hour accumulation",
+  172:"Digital storm-total precipitation",177:"Hybrid hydrometeor classification"
 };
 const HCA = {
   0:"Below threshold",10:"Biological",20:"Ground clutter / AP",30:"Ice crystals",
