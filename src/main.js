@@ -196,7 +196,7 @@ function selectFile(id){
   $("inspection").textContent=JSON.stringify(summarize(parsed),null,2);
   $("jsonBtn").disabled=false;$("pngBtn").disabled=!parsed.radialPackets.length;
   setStatus(`Decoded ${file.name} · ${parsed.radialPackets.length} radial packet(s)`);
-  if($("viewSelect").value==="quad")populateQuadOptions();
+  if($("viewSelect").value==="quad"){populateQuadOptions();syncQuadToTime();}
 }
 function updateMetadata(file,parsed){
   const p=parsed?.product||{};
@@ -269,12 +269,34 @@ function toggleView(){
 }
 function populateQuadOptions(){
   const options=state.files.map(f=>({id:f.id,label:`${f.meta.station} · ${f.meta.product} · ${formatTime(f.meta.timestamp)}`}));
+  const current=state.files.find(f=>f.id===state.currentId);
   for(let i=0;i<4;i++){
     const el=$("quad"+i),existing=el.value;
     el.innerHTML=options.map(o=>`<option value="${o.id}">${escapeHtml(o.label)}</option>`).join("");
-    const id=state.quadIds[i]||state.currentId||state.files[Math.min(i,state.files.length-1)]?.id;
-    if(options.some(o=>o.id===existing))el.value=existing;else if(id)el.value=id;
+    let id=state.quadIds[i]||existing;
+    if(!options.some(o=>o.id===id)){
+      const used=state.quadIds.slice(0,i).map(q=>state.files.find(f=>f.id===q)?.meta.product);
+      const pool=state.files.filter(f=>f.meta.product&&!used.includes(f.meta.product));
+      pool.sort((x,y)=>Math.abs(new Date(x.meta.timestamp||0)-new Date(current?.meta.timestamp||0))-Math.abs(new Date(y.meta.timestamp||0)-new Date(current?.meta.timestamp||0)));
+      id=pool[0]?.id||state.files[Math.min(i,state.files.length-1)]?.id||state.currentId;
+    }
+    if(id)el.value=id;
     state.quadIds[i]=el.value;
+    renderQuadCell(i);
+  }
+}
+function syncQuadToTime(){
+  const current=state.files.find(f=>f.id===state.currentId);
+  if(!current?.meta.timestamp)return;
+  const target=Date.parse(current.meta.timestamp);
+  for(let i=0;i<4;i++){
+    const chosen=state.files.find(f=>f.id===state.quadIds[i]);
+    if(!chosen)continue;
+    const candidates=state.files.filter(f=>f.meta.product===chosen.meta.product&&f.meta.station===chosen.meta.station&&f.meta.timestamp);
+    if(!candidates.length)continue;
+    candidates.sort((a,b)=>Math.abs(Date.parse(a.meta.timestamp)-target)-Math.abs(Date.parse(b.meta.timestamp)-target));
+    $("quad"+i).value=candidates[0].id;
+    state.quadIds[i]=candidates[0].id;
     renderQuadCell(i);
   }
 }
