@@ -129,7 +129,7 @@ async function loadGeoJSON(files){
         pointToLayer:(feature,latlng)=>L.circleMarker(latlng,{radius:5,color:"#fff",weight:1,fillColor:validColor(feature?.properties?.markerColor)||"#f4c15d",fillOpacity:1}),
         onEachFeature:(feature,featureLayer)=>{
           const props=feature?.properties||{},popup=document.createElement("pre");
-          popup.className="geo-popup";popup.textContent=Object.entries(props).slice(0,30).map(([k,v])=>`${k}: ${typeof v==="object"?JSON.stringify(v):v}`).join("\\n")||file.name;
+          popup.className="geo-popup";popup.textContent=Object.entries(props).slice(0,30).map(([k,v])=>`${k}: ${typeof v==="object"?JSON.stringify(v):v}`).join(String.fromCharCode(10))||file.name;
           featureLayer.bindPopup(popup);
         }
       }).addTo(state.map);
