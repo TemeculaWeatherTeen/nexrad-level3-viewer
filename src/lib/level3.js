@@ -67,7 +67,7 @@ export function parseLevel3(input) {
   } else if ([28,29,30].includes(product.code)) {
     product.elevationAngle=i16(pd+40)/10;
     product.maxSpectrumWidth=i16(pd+74);
-    product.dataLevels=16;
+    product.dataLevels=8;
   } else if ([94,153].includes(product.code)) {
     product.elevationAngle=i16(pd+40)/10;
     product.plot={minimumDataValue:i16(pd+42)/10,dataIncrement:i16(pd+44)/10,dataLevels:i16(pd+46)};
