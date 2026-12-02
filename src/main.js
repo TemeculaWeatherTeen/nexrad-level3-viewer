@@ -307,10 +307,18 @@ function renderMap(parsed){
 
 function initMap(){
   state.map=L.map("map",{zoomControl:true,preferCanvas:true}).setView([32.9,-117.0],7);
-  const retinaSuffix=window.devicePixelRatio>1?"@2x":"";
-  const tileUrl=`https://api.maptiler.com/maps/streets-v4-dark/512/{z}/{x}/{y}${retinaSuffix}.png?key=${encodeURIComponent(MAPTILER_KEY)}`;
-  const tiles=L.tileLayer(tileUrl,{maxZoom:20,tileSize:512,zoomOffset:-1,crossOrigin:true,attribution:'© <a href="https://www.maptiler.com/copyright/">MapTiler</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(state.map);
-  tiles.on("tileerror",()=>setStatus("MapTiler tiles could not load. Check the VITE_MAPTILER_KEY GitHub secret and its allowed domains."));
+  // MapTiler Cloud's Leaflet raster endpoint omits the /512/ path segment.
+  // Leaflet still displays native 512px tiles using tileSize + zoomOffset.
+  const tileUrl=`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${encodeURIComponent(MAPTILER_KEY)}`;
+  const tiles=L.tileLayer(tileUrl,{minZoom:1,maxZoom:20,tileSize:512,zoomOffset:-1,crossOrigin:true,attribution:'© <a href="https://www.maptiler.com/copyright/">MapTiler</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
+  let loadedTiles=0;
+  tiles.on("tileload",()=>{loadedTiles++;if(loadedTiles===1)setStatus("Basemap loaded successfully.");});
+  tiles.on("tileerror",event=>{
+    const src=event?.tile?.src||"unknown tile URL";
+    console.error("MapTiler tile failed:",src,event);
+    setStatus("Basemap tile failed to load. Check the browser's network access to api.maptiler.com.");
+  });
+  tiles.addTo(state.map);
   if(!MAPTILER_KEY)setStatus("MapTiler key not configured. Add the VITE_MAPTILER_KEY GitHub Actions secret to load the dark basemap.");
   state.rings=L.layerGroup().addTo(state.map);
 }
