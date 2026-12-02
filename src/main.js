@@ -7,10 +7,14 @@ import { parseLevel3, drawPpi, productLabel, valueLabel, radarColor } from "./li
 const $ = id => document.getElementById(id);
 const state = { files:[], currentId:null, filtered:[], timer:null, map:null, radarLayer:null, siteMarker:null, rings:null, quadIds:[] };
 const PRODUCT_LABELS = {
+  19:"N0R/N1R · Base reflectivity",20:"N0Z · Long-range reflectivity",21:"N2R/N3R · Base reflectivity",
+  25:"N0V · Base velocity",26:"N1V · Base velocity",27:"N0V/N1V · Base velocity",
+  28:"NSP · Spectrum width",29:"NSW · Spectrum width",30:"NSW · Spectrum width",
   56:"N0S · Storm-relative velocity",58:"NST · Storm tracking",59:"NHI · Hail index",
   61:"NTV · Tornado vortex signature",62:"NSS · Storm structure",78:"N1P · 1-hour precipitation",
   80:"NTP · Storm-total precipitation",94:"N0Q/NXQ · Digital base reflectivity",
-  141:"NMD · Mesocyclone",165:"N0H · Hydrometeor classification",
+  99:"N0U/NXU · Digital base velocity",141:"NMD · Mesocyclone",153:"Super-resolution reflectivity",
+  154:"Super-resolution velocity",155:"Super-resolution spectrum width",165:"N0H · Hydrometeor classification",
   170:"DAA · Digital 1-hour accumulation",172:"DTA · Digital storm-total precipitation",
   177:"HHC · Hybrid hydrometeor classification"
 };
