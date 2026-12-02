@@ -5,7 +5,7 @@ import { loadArchive } from "./lib/archive.js";
 import { parseLevel3, drawPpi, productLabel, valueLabel, radarColor } from "./lib/level3.js";
 
 const $ = id => document.getElementById(id);
-const state = { files:[], currentId:null, filtered:[], timer:null, map:null, radarLayer:null, siteMarker:null, rings:null, quadIds:[] };
+const state = { files:[], currentId:null, filtered:[], timer:null, map:null, radarLayer:null, siteMarker:null, rings:null, geoLayers:[], quadIds:[] };
 const PRODUCT_LABELS = {
   19:"N0R/N1R · Base reflectivity",20:"N0Z · Long-range reflectivity",21:"N2R/N3R · Base reflectivity",
   25:"N0V · Base velocity",26:"N1V · Base velocity",27:"N0V/N1V · Base velocity",
@@ -32,7 +32,7 @@ document.querySelector("#app").innerHTML = `
   <section class="upload-panel" id="dropzone">
     <div class="upload-icon">⇧</div><div class="upload-copy"><b>Drop radar files or an archive here</b><p>Level III files · ZIP · TAR · TAR.Z · GZIP</p></div>
     <label class="primary-btn">Choose files<input id="fileInput" type="file" multiple accept=".zip,.gz,.tgz,.tar,.z,.Z,.n0r,.n0v,.n0q,.n0s,.n0h,*/*"></label>
-    <button class="secondary-btn" id="clearBtn">Clear</button>
+    <label class="secondary-btn geo-btn">Add GeoJSON overlay<input id="geoInput" type="file" accept=".geojson,.json,application/geo+json,application/json" multiple></label><button class="secondary-btn" id="clearBtn">Clear</button>
     <div class="hint">Files stay on your device. Large archives may take a little time to unpack.</div>
   </section>
   <div class="load-status" id="loadStatus" aria-live="polite">Ready for radar data.</div>
@@ -70,7 +70,7 @@ document.querySelector("#app").innerHTML = `
 </main>
 <footer><span>NEXRAD LEVEL III VIEWER · OPEN SOURCE</span><span>Local browser processing · NOAA Level III format</span></footer>`;
 
-const fileInput=$("fileInput"), dropzone=$("dropzone");
+const fileInput=$("fileInput"), dropzone=$("dropzone");\n$("geoInput").addEventListener("change",e=>loadGeoJSON([...e.target.files]));
 fileInput.addEventListener("change",e=>addFiles([...e.target.files]));
 dropzone.addEventListener("dragover",e=>{e.preventDefault();dropzone.classList.add("drag");});
 dropzone.addEventListener("dragleave",()=>dropzone.classList.remove("drag"));
@@ -116,6 +116,30 @@ async function addFiles(files){
   if(state.files.length){$("productSelect").value=state.files.at(-1).meta.product||"all";refreshFilters(true);}
   setStatus(`Loaded ${loaded.toLocaleString()} file(s)${skipped?`; ${skipped} file(s) skipped or failed`:""}. Select a product and scan.`);
 }
+async function loadGeoJSON(files){
+  for(const file of files){
+    try{
+      const data=JSON.parse(await file.text());
+      if(!data||!["FeatureCollection","Feature","Polygon","MultiPolygon","LineString","MultiLineString","Point","MultiPoint"].includes(data.type))throw new Error("File is not valid GeoJSON.");
+      const layer=L.geoJSON(data,{
+        style:feature=>{
+          const props=feature?.properties||{},color=validColor(props.stroke||props.color||props.fill)||"#f4c15d";
+          return {color,weight:2,opacity:.9,fillColor:validColor(props.fill)||color,fillOpacity:.16};
+        },
+        pointToLayer:(feature,latlng)=>L.circleMarker(latlng,{radius:5,color:"#fff",weight:1,fillColor:validColor(feature?.properties?.markerColor)||"#f4c15d",fillOpacity:1}),
+        onEachFeature:(feature,featureLayer)=>{
+          const props=feature?.properties||{},popup=document.createElement("pre");
+          popup.className="geo-popup";popup.textContent=Object.entries(props).slice(0,30).map(([k,v])=>`${k}: ${typeof v==="object"?JSON.stringify(v):v}`).join("\\n")||file.name;
+          featureLayer.bindPopup(popup);
+        }
+      }).addTo(state.map);
+      state.geoLayers.push(layer);
+      if(layer.getBounds?.().isValid?.())state.map.fitBounds(layer.getBounds(),{padding:[24,24],maxZoom:10});
+      setStatus(`Added GeoJSON overlay: ${file.name}`);
+    }catch(error){setStatus(`Could not load GeoJSON ${file.name}: ${error.message}`);}
+  }
+}
+function validColor(value){return typeof value==="string"&&/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(value)?value:null;}
 function quickMeta(bytes,name){
   const meta={name,station:"Unknown",product:"Unknown",code:null,elevation:null,timestamp:filenameTime(name),lat:null,lon:null,vcp:null};
   if(bytes.length>=150){
