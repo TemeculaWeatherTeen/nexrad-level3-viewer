@@ -299,9 +299,12 @@ function renderMap(parsed){
     setStatus("Radar rendered directly from polar bins using WebGL. No PNG fallback is used.");
   }catch(error){
     console.error("WebGL radar renderer failed:",error);
-    $("rangeInfo").textContent="WebGL error: "+error.message;
+    const message=error?.message||String(error);
+    const stack=error?.stack||"No JavaScript stack trace was provided.";
+    $("rangeInfo").textContent="WebGL error: "+message;
+    $("mapMessage").textContent="WebGL error: "+message+"\\n"+stack;
     $("parseStatus").textContent="WEBGL ERROR";
-    setStatus("WebGL rendering failed: "+error.message);
+    setStatus("WebGL rendering failed: "+message);
   }
 }
 
