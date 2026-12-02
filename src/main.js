@@ -3,6 +3,7 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { loadArchive } from "./lib/archive.js";
 import { parseLevel3, drawPpi, productLabel, valueLabel, radarColor } from "./lib/level3.js";
+import { createPolarRadarLayer } from "./lib/webgl.js";
 
 const $ = id => document.getElementById(id);
 const state = { files:[], currentId:null, filtered:[], timer:null, map:null, radarLayer:null, siteMarker:null, rings:null, geoLayers:[], quadIds:[] };
@@ -280,20 +281,17 @@ function renderMap(parsed){
   if(state.radarLayer){state.map.removeLayer(state.radarLayer);state.radarLayer=null;}
   const p=parsed.product,packet=parsed.radialPackets[0];
   if(!packet){$("rangeInfo").textContent="";updateOverlays();return;}
-  const canvas=document.createElement("canvas");
-  const info=drawPpi(canvas,parsed,{size:1000});
+  const rangeKm=Math.max(1,(packet.firstBin+packet.numberBins)*packet.rangeScale);
   const lat=p.latitude,lon=p.longitude;
   if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
-  const latSpan=info.rangeKm/111.32,lonSpan=info.rangeKm/(111.32*Math.max(.15,Math.cos(lat*Math.PI/180)));
-  const bounds=[[lat-latSpan,lon-lonSpan],[lat+latSpan,lon+lonSpan]];
-  state.radarLayer=L.imageOverlay(canvas.toDataURL("image/png"),bounds,{opacity:.92,interactive:false}).addTo(state.map);
-  state.map.setView([lat,lon],Math.max(5,Math.min(9,Math.floor(9-Math.log2(Math.max(1,info.rangeKm/120))))));
+  state.radarLayer=createPolarRadarLayer(L,parsed).addTo(state.map);
+  state.map.setView([lat,lon],Math.max(5,Math.min(9,Math.floor(9-Math.log2(Math.max(1,rangeKm/120))))));
   updateOverlays();
-  $("rangeInfo").textContent=`Max range ${info.rangeKm.toFixed(1)} km · ${info.radials} radials`;
+  $("rangeInfo").textContent=`Max range ${rangeKm.toFixed(1)} km · ${packet.radials.length} radials · WebGL polar texture`;
 }
 function initMap(){
   state.map=L.map("map",{zoomControl:true,preferCanvas:true}).setView([32.9,-117.0],7);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(state.map);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{subdomains:"abcd",maxZoom:20,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(state.map);
   state.rings=L.layerGroup().addTo(state.map);
 }
 function updateOverlays(){
