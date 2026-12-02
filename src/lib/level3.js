@@ -1,10 +1,10 @@
 import bzip from "seek-bzip";
 
 const PRODUCT_NAMES = {
-  56: "Storm-relative velocity", 58: "Storm tracking", 59: "Hail index",
+  19: "Base reflectivity", 20: "Long-range base reflectivity", 21: "Base reflectivity", 25: "Base velocity", 26: "Base velocity", 27: "Base velocity", 28: "Spectrum width", 29: "Spectrum width", 30: "Spectrum width", 56: "Storm-relative velocity", 58: "Storm tracking", 59: "Hail index",
   61: "Tornado vortex signature", 62: "Storm structure", 78: "One-hour precipitation",
   80: "Storm-total precipitation", 94: "Digital base reflectivity", 141: "Mesocyclone",
-  165: "Hydrometeor classification", 170: "Digital one-hour accumulation",
+  99: "Digital base velocity", 153: "Super-resolution digital base reflectivity", 154: "Super-resolution digital base velocity", 155: "Super-resolution spectrum width", 165: "Hydrometeor classification", 170: "Digital one-hour accumulation",
   172: "Digital storm-total precipitation", 177: "Hybrid hydrometeor classification",
 };
 const HCA = {
@@ -104,7 +104,7 @@ export function parseLevel3(input) {
             const packet=parseDigitalRadial(dataView,p,product);
             result.radialPackets.push(packet); p=packet.endOffset;
           }else if(packetCode===0xaf1f){
-            const packet=parseRleRadial(dataView,p);
+            const packet=parseRleRadial(dataView,p,product);
             result.radialPackets.push(packet); p=packet.endOffset;
           }else{
             result.warnings.push(`Packet 0x${packetCode.toString(16).padStart(4,"0")} is not decoded by this viewer yet.`);
@@ -153,7 +153,7 @@ function parseDigitalRadial(view,offset,product){
   }
   return {packetCode:code,firstBin,numberBins,iSweepCenter,jSweepCenter,rangeScale,numberRadials,radials,endOffset:p,encoding:"digital"};
 }
-function parseRleRadial(view,offset){
+function parseRleRadial(view,offset,product){
   let p=offset;
   const code=view.getUint16(p,false);p+=2;
   const firstBin=view.getInt16(p,false);p+=2;
@@ -176,7 +176,7 @@ function parseRleRadial(view,offset){
     p+=rleLength;
     radials.push({startAngle,angleDelta,bins:bins.slice(0,numberBins),raw:bins.slice(0,numberBins)});
   }
-  return {packetCode:code,firstBin,numberBins,iSweepCenter,jSweepCenter,rangeScale,numberRadials,radials,endOffset:p,encoding:"rle4"};
+  return {packetCode:code,firstBin,numberBins,iSweepCenter,jSweepCenter,rangeScale,packetScale,numberRadials,radials,endOffset:p,encoding:"rle4"};
 }
 
 export function flattenRadials(parsed){
@@ -187,9 +187,9 @@ export function productLabel(parsed){
 }
 export function valueLabel(parsed){
   const code=parsed?.product?.code;
-  if(code===94)return "Reflectivity (dBZ)";
+  if([19,20,21].includes(code))return "Base reflectivity (16-level image categories; dBZ ranges)";\n  if([25,26,27].includes(code))return "Base radial velocity (16-level image categories; knots)";\n  if([28,29,30].includes(code))return "Spectrum width (16-level image categories)";\n  if([94,153].includes(code))return "Reflectivity (dBZ)";\n  if([99,154].includes(code))return "Radial velocity (m/s)";
   if(code===165)return "Hydrometeor class";
-  if(code===56)return "Storm-relative velocity (encoded Level III bins)";
+  if(code===56)return "Storm-relative velocity (16-level image categories; knots)";
   return parsed?.header?.product || "Encoded Level III value";
 }
 export function decodeDisplayValue(parsed,raw){
