@@ -292,23 +292,22 @@ export function decodeDisplayValue(parsed,raw){
 }
 // GR2Analyst 3 default base-reflectivity table, based on Gibson Ridge's
 // published ColorTables_300.pdf. The intervals are 10 dBZ wide.
-const GR2_BR_STOPS = [
-  [10,[164,164,255],[100,100,192]],
-  [20,[64,128,255],[32,64,128]],
-  [30,[0,255,0],[0,128,0]],
-  [40,[255,255,0],[255,128,0]],
-  [50,[255,0,0],[160,0,0]],
-  [60,[255,0,255],[128,0,128]],
-  [70,[255,255,255],[255,255,255]],
-  [80,[128,128,128],[128,128,128]]
+// Keep this lookup identical to the 14 color stops in .reflectivity-bar
+// so the map gates and the visible legend use the same color ramp.
+const GR2_BR_COLORS = [
+  [164,164,255],[100,100,192],[64,128,255],[32,64,128],
+  [0,255,0],[0,128,0],[255,255,0],[255,128,0],
+  [255,0,0],[160,0,0],[255,0,255],[128,0,128],
+  [255,255,255],[128,128,128]
 ];
 function gr2ReflectivityColor(dbz){
   if(!Number.isFinite(dbz)||dbz<10)return null;
-  if(dbz>=80)return "rgb(128,128,128)";
-  const index=Math.min(6,Math.floor((dbz-10)/10));
-  const [lower,start,end]=GR2_BR_STOPS[index];
-  const t=Math.max(0,Math.min(1,(dbz-lower)/10));
-  const rgb=start.map((channel,i)=>Math.round(channel+(end[i]-channel)*t));
+  const position=Math.max(0,Math.min(GR2_BR_COLORS.length-1,(dbz-10)/70*(GR2_BR_COLORS.length-1)));
+  const index=Math.min(GR2_BR_COLORS.length-2,Math.floor(position));
+  const fraction=position-index;
+  const rgb=GR2_BR_COLORS[index].map((channel,i)=>
+    Math.round(channel+(GR2_BR_COLORS[index+1][i]-channel)*fraction)
+  );
   return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
 }
 export function radarColor(parsed,value){
