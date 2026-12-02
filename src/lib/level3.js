@@ -266,7 +266,7 @@ export function valueLabel(parsed){
   const code=parsed?.product?.code;
   if([19,20,21].includes(code))return "Base reflectivity (16-level image categories; dBZ ranges)";
   if([25,26,27].includes(code))return "Base radial velocity (16-level categories)";
-  if([28,29,30].includes(code))return "Spectrum width (16-level image categories)";
+  if([28,30].includes(code))return "Spectrum width (8-level image categories)";
   if([94,153].includes(code))return "Reflectivity (dBZ)";
   if([78,79,80].includes(code))return "Rainfall accumulation (16-level categories; see product text for thresholds)";
   if([99,154].includes(code))return "Radial velocity (m/s)";
@@ -286,6 +286,7 @@ export function decodeDisplayValue(parsed,raw){
   if(code===56)return raw===0?"No data":raw===15?"Range folded":`Storm-relative velocity category ${raw} (16-level)`;
   if([25,26,27].includes(code))return raw===0?"No data":raw===15?"Range folded":`Velocity category ${raw} (16-level)`;
   if([28,30].includes(code))return raw===0?"No data":`Spectrum-width category ${raw} (8-level)`;
+  if([78,79,80].includes(code))return raw===0?"No data":`Rainfall accumulation category ${raw}`;
   if([99,154].includes(code))return `${Number(raw).toFixed(1)} m/s`;
   return raw;
 }
