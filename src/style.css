@@ -40,3 +40,8 @@ footer{border-top:1px solid #1b2b3e;padding:16px 26px;display:flex;justify-conte
   color:#9aabc0;
   font-size:11px;
 }
+
+/* Dark cartography and a crisp GPU radar overlay. */
+.radar-stage #map,.leaflet-container{background:#080d16!important}
+.radar-webgl-layer{display:block;image-rendering:pixelated}
+.leaflet-tile{filter:brightness(.9) contrast(1.04)}
