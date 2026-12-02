@@ -98,6 +98,8 @@ for (const [product,encoded] of Object.entries(archiveFixtures)) {
     assert.equal(parsed.radialPackets[0].numberRadials,1);
     assert.equal(parsed.radialPackets[0].radials.length,1);
     assert.equal(parsed.radialPackets[0].radials[0].bins.length,parsed.radialPackets[0].numberBins);
+    assert.ok(Math.abs(parsed.radialPackets[0].rangeScale-(product==="NSP"?0.25:1.0))<0.001);
+    if(product==="NSP")assert.equal(parsed.product.dataLevels,8);
   });
 }
 
