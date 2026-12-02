@@ -58,7 +58,7 @@ npm run preview
 
 The repository includes a GitHub Actions workflow at `.github/workflows/deploy.yml`. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**. Pushes to `main` will build and deploy the app.
 
-The Vite base path is configured for this repository name: `/nexrad-level3-viewer/`.\n\nAdd a repository Actions secret named `VITE_MAPTILER_KEY` with your MapTiler public API key: **Settings → Secrets and variables → Actions → New repository secret**. Restrict the key in MapTiler to your GitHub Pages domain. The key is injected at build time and is not committed to the repository. For local development, create `.env.local` with `VITE_MAPTILER_KEY=your_key`.
+The Vite base path is configured for this repository name: `/nexrad-level3-viewer/`.\n\nAdd a repository Actions secret named `VITE_MAPTILER_KEY` with your MapTiler public API key: **Settings → Secrets and variables → Actions → New repository secret**. Restrict the key in MapTiler to your GitHub Pages domain. The key is injected at build time and is not committed to the repository. For local development, copy `.env.example` to `.env.local` and set `VITE_MAPTILER_KEY=your_key`.
 
 ## Using the KNKX 19 February 2005 archive
 
