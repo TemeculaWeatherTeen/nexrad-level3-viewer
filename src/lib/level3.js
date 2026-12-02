@@ -45,7 +45,7 @@ export function parseLevel3(input) {
   if (product.code === 94) {
     product.elevationAngle=i16(pd+40)/10;
     product.plot={minimumDataValue:i16(pd+42)/10,dataIncrement:i16(pd+44)/10,dataLevels:i16(pd+46)};
-    product.maxReflectivity=i16(pd+80);
+    product.maxReflectivity=i16(pd+74);
     product.compressionMethod=i16(pd+82);
     product.uncompressedSize=u32(view,pd+84);
   } else if (product.code === 165) {
@@ -57,8 +57,8 @@ export function parseLevel3(input) {
     product.elevationAngle=i16(pd+40)/10;
     product.maxNegativeVelocity=i16(pd+74);
     product.maxPositiveVelocity=i16(pd+76);
-    product.averageStormSpeed=i16(pd+84)/10;
-    product.averageStormDirection=i16(pd+86)/10;
+    product.averageStormSpeed=i16(pd+82)/10;
+    product.averageStormDirection=i16(pd+84)/10;
   } else {
     product.elevationAngle=i16(pd+40)/10;
   }
@@ -141,7 +141,7 @@ function parseDigitalRadial(view,offset,product){
     const count=Math.min(numberBins,bytesInRadial);
     for(let i=0;i<count;i++) raw[i]=view.getUint8(p+i);
     p+=bytesInRadial;
-    const bins=raw.map(value=>{
+    const bins=Array.from(raw,value=>{
       if(product.code===94){
         if(value<=1)return null;
         return product.plot.minimumDataValue + value*product.plot.dataIncrement;
