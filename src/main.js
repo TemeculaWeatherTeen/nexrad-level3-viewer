@@ -147,7 +147,7 @@ function quickMeta(bytes,name){
     const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     const ascii=new TextDecoder("ascii");
     if(ascii.decode(bytes.subarray(0,4))==="SDUS"){
-      meta.station=ascii.decode(bytes.subarray(7,11)).trim();
+      meta.station="K"+ascii.decode(bytes.subarray(24,27)).trim();
       meta.product=ascii.decode(bytes.subarray(21,24)).trim();
       meta.code=v.getInt16(60,false);
       meta.lat=v.getInt32(50,false)/1000;meta.lon=v.getInt32(54,false)/1000;
@@ -242,7 +242,7 @@ function selectFile(id){
 function updateMetadata(file,parsed){
   const p=parsed?.product||{};
   const rows=[
-    ["RADAR SITE",parsed?.header?.radarId||file.meta.station],
+    ["RADAR SITE",parsed?.header?.site3?`K${parsed.header.site3}`:file.meta.station],
     ["PRODUCT",p.abbreviation||file.meta.product],
     ["SCAN TIME",formatTime(file.meta.timestamp)],
     ["ELEVATION",p.elevationAngle!==undefined?`${p.elevationAngle.toFixed(1)}°`:file.meta.elevationNumber!=null?`Tilt ${file.meta.elevationNumber}`:"—"],
