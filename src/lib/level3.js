@@ -270,10 +270,15 @@ export function decodeDisplayValue(parsed,raw){
     const clear=["ND","−28 to −24 dBZ","−24 to −20 dBZ","−20 to −16 dBZ","−16 to −12 dBZ","−12 to −8 dBZ","−8 to −4 dBZ","−4 to 0 dBZ","0 to 4 dBZ","4 to 8 dBZ","8 to 12 dBZ","12 to 16 dBZ","16 to 20 dBZ","20 to 24 dBZ","24 to 28 dBZ","28+ dBZ"];
     return (parsed.product.mode===1?clear:precip)[raw] || `Level ${raw}`;
   }
-  if([25,26,27,56].includes(code)){
+  if(code===56){
+    const v=["ND","≤−50 kt","−50 to −40 kt","−40 to −30 kt","−30 to −22 kt","−22 to −10 kt","−10 to −5 kt","−5 to 0 kt","0 to 5 kt","5 to 10 kt","10 to 22 kt","22 to 30 kt","30 to 40 kt","40 to 50 kt","≥50 kt","Range folded"];
+    return v[raw] || `Level ${raw}`;
+  }
+  if([25,26,27].includes(code)){
     const v=["ND","≤−64 kt","−64 to −50 kt","−50 to −36 kt","−36 to −26 kt","−26 to −20 kt","−20 to −10 kt","−10 to 0 kt","0 to 10 kt","10 to 20 kt","20 to 26 kt","26 to 36 kt","36 to 50 kt","50 to 64 kt","≥64 kt","Range folded"];
     return v[raw] || `Level ${raw}`;
   }
+  if([28,29,30].includes(code))return `Spectrum-width level ${raw}`;
   if([99,154].includes(code))return `${Number(raw).toFixed(1)} m/s`;
   return raw;
 }
@@ -290,6 +295,10 @@ export function radarColor(parsed,value){
   }
   if([19,20,21].includes(code)){
     const colors=["#000000","#9c9c9c","#767676","#ffaaad","#ee8c8c","#c97070","#00fb90","#00bb00","#ffff70","#d0d060","#ff6060","#da0000","#ae0000","#0000ff","#ffffff","#e700ff"];
+    return colors[Math.max(0,Math.min(15,Math.round(value)))];
+  }
+  if([28,29,30].includes(code)){
+    const colors=["#24206b","#354b9b","#3869bd","#328bc1","#32a8a7","#43b66d","#8fbe42","#d8c43d","#e6a337","#dc7935","#c94d42","#a73e69","#813d8c","#693d9e","#a6a6a6","#ffffff"];
     return colors[Math.max(0,Math.min(15,Math.round(value)))];
   }
   if([99,154].includes(code)){
