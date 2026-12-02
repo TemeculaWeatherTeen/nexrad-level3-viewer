@@ -11,7 +11,7 @@ A browser-based NEXRAD Level III archive viewer for historical radar analysis. F
 - Animate scans through a product/elevation-filtered timeline.
 - Import GeoJSON warning polygons, SPC outlooks, boundaries, and other user-supplied map overlays.
 - Compare four products or scans side-by-side; the panels follow the selected timeline time while retaining their individual product selections.
-- Export the current PPI as PNG and the decoded message summary as JSON.
+- Export the current PPI as PNG and the complete decoded radial bins plus metadata as JSON.
 - Inspect tabular text blocks and parser warnings for non-radial products.
 
 ## Radial products currently decoded
