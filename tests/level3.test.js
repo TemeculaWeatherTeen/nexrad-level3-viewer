@@ -100,3 +100,23 @@ for (const [product,encoded] of Object.entries(archiveFixtures)) {
     assert.equal(parsed.radialPackets[0].radials[0].bins.length,parsed.radialPackets[0].numberBins);
   });
 }
+
+test("decodes a tabular Level III text block",()=>{
+  const text="HAIL TEST",encoded=[];
+  for(let i=0;i<text.length;i+=2)encoded.push((text.charCodeAt(i)<<8)|(text.charCodeAt(i+1)||32));
+  const tabLength=8+120+6+encoded.length*2+2,total=150+tabLength;
+  const bytes=new Uint8Array(total),v=new DataView(bytes.buffer);
+  const s=(o,n)=>v.setInt16(o,n,false),u=(o,n)=>v.setUint32(o,n,false),i=(o,n)=>v.setInt32(o,n,false);
+  const ascii=(o,str)=>bytes.set(new TextEncoder().encode(str),o);
+  ascii(0,"SDUS26 KSGX 191602\r\r\nNHI NKX\r\r\n");
+  s(30,59);s(32,20000);i(34,43200);i(38,total-30);s(42,1);s(44,2);s(46,2);
+  s(48,-1);i(50,32900);i(54,-117000);s(58,1000);s(60,59);s(62,2);s(64,12);
+  s(86,0);s(88,0);u(146,60);
+  let p=150;s(p,-1);s(p+2,3);i(p+4,tabLength);p+=8+120;
+  s(p,-1);p+=2;s(p,1);p+=2;s(p,80);p+=2;
+  for(const word of encoded){s(p,word);p+=2;}
+  s(p,-1);
+  const parsed=parseLevel3(bytes);
+  assert.equal(parsed.tabular.totalPages,1);
+  assert.match(parsed.tabular.text,/HAIL TEST/);
+});
