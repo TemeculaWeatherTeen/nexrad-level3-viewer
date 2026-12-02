@@ -138,7 +138,7 @@ export function createPolarRadarLayer(L, parsed) {
   const latSpan = rangeKm / 111.32;
   const lonSpan = rangeKm / (111.32 * Math.max(0.15, Math.cos(lat * Math.PI / 180)));
 
-  return L.Layer.extend({
+  const RadarLayer = L.Layer.extend({
     onAdd(map) {
       this._map = map;
       const canvas = this._canvas = document.createElement("canvas");
@@ -259,5 +259,6 @@ export function createPolarRadarLayer(L, parsed) {
       this._canvas = null;
       this._map = null;
     }
-  })();
+  });
+  return new RadarLayer();
 }
