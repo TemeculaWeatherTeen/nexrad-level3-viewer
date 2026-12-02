@@ -150,7 +150,7 @@ function refreshFilters(keepSelection=false){
   const candidates=state.files.filter(f=>product==="all"||f.meta.product===product);
   const tilts=[...new Set(candidates.map(f=>f.meta.elevationNumber).filter(v=>v!==null&&v!==undefined))].sort((a,b)=>a-b);
   const currentTilt=$("tiltSelect").value;
-  $("tiltSelect").innerHTML='<option value="all">All tilts</option>'+tilts.map(v=>`<option value="${v}">${(v/10).toFixed(1)}° (tilt ${v})</option>`).join("");
+  $("tiltSelect").innerHTML='<option value="all">All tilts</option>'+tilts.map(v=>`<option value="${v}">Cut ${v}</option>`).join("");
   if(tilts.some(v=>String(v)===currentTilt))$("tiltSelect").value=currentTilt;
   const tilt=$("tiltSelect").value;
   state.filtered=candidates.filter(f=>tilt==="all"||String(f.meta.elevationNumber)===tilt);
