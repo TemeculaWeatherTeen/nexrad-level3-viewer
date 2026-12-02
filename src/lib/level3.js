@@ -41,11 +41,35 @@ export function parseLevel3(input) {
     abbreviation:header.product, description:PRODUCT_NAMES[i16(pd+12)] || `Product ${i16(pd+12)}`
   };
 
-  // Product-dependent fields (Build 19-compatible fields used by common digital products).
-  if (product.code === 94) {
+  // Product-dependent halfwords used by common legacy and digital radial products.
+  if ([19,20,21].includes(product.code)) {
+    product.elevationAngle=i16(pd+40)/10;
+    product.maxReflectivity=i16(pd+74);
+    product.dataLevels=16;
+  } else if ([25,26,27].includes(product.code)) {
+    product.elevationAngle=i16(pd+40)/10;
+    product.maxNegativeVelocity=i16(pd+74);
+    product.maxPositiveVelocity=i16(pd+76);
+    product.dataLevels=16;
+  } else if ([28,29,30].includes(product.code)) {
+    product.elevationAngle=i16(pd+40)/10;
+    product.maxSpectrumWidth=i16(pd+74);
+    product.dataLevels=16;
+  } else if ([94,153].includes(product.code)) {
     product.elevationAngle=i16(pd+40)/10;
     product.plot={minimumDataValue:i16(pd+42)/10,dataIncrement:i16(pd+44)/10,dataLevels:i16(pd+46)};
     product.maxReflectivity=i16(pd+74);
+    product.compressionMethod=i16(pd+82);
+    product.uncompressedSize=u32(view,pd+84);
+  } else if ([99,154].includes(product.code)) {
+    product.elevationAngle=i16(pd+40)/10;
+    product.maxNegativeVelocity=i16(pd+74);
+    product.maxPositiveVelocity=i16(pd+76);
+    product.compressionMethod=i16(pd+82);
+    product.uncompressedSize=u32(view,pd+84);
+  } else if (product.code === 155) {
+    product.elevationAngle=i16(pd+40)/10;
+    product.maxSpectrumWidth=i16(pd+74);
     product.compressionMethod=i16(pd+82);
     product.uncompressedSize=u32(view,pd+84);
   } else if (product.code === 165) {
