@@ -211,6 +211,10 @@ function selectFile(id){
   }
   if(file.parseError){
     $("parseStatus").textContent="DECODE ERROR";$("mapMessage").textContent=file.parseError;
+    if(state.radarLayer){state.map.removeLayer(state.radarLayer);state.radarLayer=null;}
+    if(state.siteMarker){state.map.removeLayer(state.siteMarker);state.siteMarker=null;}
+    if(state.rings)state.rings.clearLayers();
+    $("rangeInfo").textContent="";
     $("inspection").textContent=file.parseError;$("jsonBtn").disabled=true;$("pngBtn").disabled=true;
     updateMetadata(file,null);return;
   }
