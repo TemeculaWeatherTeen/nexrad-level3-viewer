@@ -8,7 +8,7 @@ import { createPolarRadarLayer } from "./lib/webgl.js";
 const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY || "";
 
 const $ = id => document.getElementById(id);
-const state = { files:[], currentId:null, filtered:[], timer:null, map:null, radarLayer:null, siteMarker:null, rings:null, geoLayers:[], quadIds:[] };
+const state = { files:[], currentId:null, filtered:[], timer:null, map:null, radarLayer:null, siteMarker:null, rings:null, geoLayers:[], quadIds:[], initialRadarViewSet:false };
 const PRODUCT_LABELS = {
   19:"N0R/N1R/N2R/N3R · Base reflectivity",
   20:"N0Z · Long-range base reflectivity",
@@ -234,8 +234,8 @@ function renderList(){
   }));
 }
 function selectFiltered(index){const file=state.filtered[index];if(file)selectFile(file.id);}
-function selectFile(id){
-  stopPlayback();
+function selectFile(id,keepPlayback=false){
+  if(!keepPlayback)stopPlayback();
   const file=state.files.find(f=>f.id===id);if(!file)return;
   state.currentId=id;
   const timelineIndex=state.filtered.findIndex(f=>f.id===id);
@@ -292,7 +292,10 @@ function renderMap(parsed){
   }
   try{
     state.radarLayer=createPolarRadarLayer(L,parsed).addTo(state.map);
-    state.map.setView([lat,lon],Math.max(5,Math.min(9,Math.floor(9-Math.log2(Math.max(1,rangeKm/120))))));
+    if(!state.initialRadarViewSet){
+      state.map.setView([lat,lon],Math.max(5,Math.min(9,Math.floor(9-Math.log2(Math.max(1,rangeKm/120))))));
+      state.initialRadarViewSet=true;
+    }
     updateOverlays();
     $("rangeInfo").textContent=`Max range ${rangeKm.toFixed(1)} km · ${packet.radials.length} radials · WEBGL POLAR TEXTURE`;
     $("parseStatus").textContent="WEBGL ACTIVE";
@@ -407,17 +410,17 @@ function renderQuadCell(i){
   else{canvas.width=520;canvas.height=520;ctx.fillStyle="#8fa5ba";ctx.fillRect(0,0,520,520);ctx.fillStyle="#15263a";ctx.font="14px sans-serif";ctx.fillText(file.parseError||"No radial packet",25,260);$("quadLabel"+i).textContent=file.meta.product;}
   state.quadIds[i]=id;
 }
-function step(direction){
+function step(direction,keepPlayback=false){
   if(!state.filtered.length)return;
   const i=state.filtered.findIndex(f=>f.id===state.currentId);
   const next=(i+direction+state.filtered.length)%state.filtered.length;
-  selectFile(state.filtered[next].id);
+  selectFile(state.filtered[next].id,keepPlayback);
 }
 function togglePlayback(){
   if(state.timer){stopPlayback();return;}
   if(state.filtered.length<2)return;
   $("playBtn").textContent="Ⅱ Pause";
-  state.timer=setInterval(()=>step(1),650);
+  state.timer=setInterval(()=>step(1,true),650);
 }
 function stopPlayback(){if(state.timer){clearInterval(state.timer);state.timer=null;}$("playBtn").textContent="▶ Play";}
 function clearFiles(){
