@@ -346,7 +346,7 @@ function updateOverlays(){
 function renderLegend(parsed){
   const code=parsed.product.code;
   if([19,20,21].includes(code)){
-    $("legend").innerHTML='<b>BASE REFLECTIVITY · 16 LEVELS</b><span class="reflectivity-bar"></span><span>Legacy reflectivity categories; use the original product specification for exact thresholds</span>';
+    $("legend").innerHTML='<b>BASE REFLECTIVITY · GR2ANALYST DEFAULT</b><span class="reflectivity-bar"></span><span>GR2Analyst BR color table · dBZ</span>';
   }else if([25,26,27,56].includes(code)){
     $("legend").innerHTML='<b>RADIAL VELOCITY · 16 LEVELS</b><span class="velocity-bar"></span><span>Cool colors = toward radar · Warm colors = away · category values</span>';
   }else if([28,30].includes(code)){
@@ -358,7 +358,7 @@ function renderLegend(parsed){
   }else if(code===165){
     $("legend").innerHTML='<b>HYDROMETEOR CLASS</b><span class="legend-chip" style="--c:#00a64a">Biological</span><span class="legend-chip" style="--c:#8b6b42">Clutter/AP</span><span class="legend-chip" style="--c:#a7e5ff">Ice</span><span class="legend-chip" style="--c:#00d9ed">Rain</span><span class="legend-chip" style="--c:#f2dc00">Graupel</span><span class="legend-chip" style="--c:#e51c23">Hail</span>';
   }else if([94,153].includes(code)){
-    $("legend").innerHTML='<b>REFLECTIVITY · dBZ</b><span class="reflectivity-bar"></span><span>Actual digital reflectivity values</span>';
+    $("legend").innerHTML='<b>REFLECTIVITY · GR2ANALYST DEFAULT BR</b><span class="reflectivity-bar"></span><span>GR2Analyst BR color table · dBZ</span>';
   }else{
     $("legend").innerHTML=`<b>${escapeHtml(valueLabel(parsed).toUpperCase())}</b><span>Product-specific encoding; see message details.</span>`;
   }
