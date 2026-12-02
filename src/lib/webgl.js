@@ -81,8 +81,8 @@ export function createPolarRadarLayer(L,parsed){
       this._map=map;
       const canvas=this._canvas=document.createElement("canvas");
       canvas.className="radar-webgl-layer";
-      Object.assign(canvas.style,{position:"absolute",inset:"0",width:"100%",height:"100%",zIndex:"350",pointerEvents:"none"});
-      map.getContainer().appendChild(canvas);
+      Object.assign(canvas.style,{position:"absolute",width:"0",height:"0",zIndex:"350",pointerEvents:"none"});
+      map.getPane("mapPane").appendChild(canvas);
       const gl=this._gl=canvas.getContext("webgl",{alpha:true,antialias:false,preserveDrawingBuffer:false});
       if(!gl){canvas.remove();throw new Error("WebGL is unavailable in this browser.");}
 
@@ -127,14 +127,20 @@ export function createPolarRadarLayer(L,parsed){
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.clearColor(0,0,0,0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      const center=map.latLngToContainerPoint([lat,lon]);
-      const east=map.latLngToContainerPoint([lat,lon+lonSpan]);
-      const north=map.latLngToContainerPoint([lat+latSpan,lon]);
+      const topLeft=map.containerPointToLayerPoint([0,0]);
+      canvas.style.left=topLeft.x+"px";
+      canvas.style.top=topLeft.y+"px";
+      canvas.style.width=size.x+"px";
+      canvas.style.height=size.y+"px";
+      const center=map.latLngToLayerPoint([lat,lon]);
+      const east=map.latLngToLayerPoint([lat,lon+lonSpan]);
+      const north=map.latLngToLayerPoint([lat+latSpan,lon]);
       const radiusX=Math.max(1,Math.abs(east.x-center.x));
       const radiusY=Math.max(1,Math.abs(north.y-center.y));
+      const localCenter={x:center.x-topLeft.x,y:center.y-topLeft.y};
       gl.useProgram(this._program);
       gl.uniform2f(gl.getUniformLocation(this._program,"u_resolution"),canvas.width,canvas.height);
-      gl.uniform2f(gl.getUniformLocation(this._program,"u_center"),center.x/size.x,1-center.y/size.y);
+      gl.uniform2f(gl.getUniformLocation(this._program,"u_center"),localCenter.x/size.x,1-localCenter.y/size.y);
       gl.uniform2f(gl.getUniformLocation(this._program,"u_radius"),radiusX/size.x,radiusY/size.y);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     },
