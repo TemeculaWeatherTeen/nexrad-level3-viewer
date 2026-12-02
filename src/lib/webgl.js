@@ -82,7 +82,7 @@ export function createPolarRadarLayer(L,parsed){
       const canvas=this._canvas=document.createElement("canvas");
       canvas.className="radar-webgl-layer";
       Object.assign(canvas.style,{position:"absolute",width:"0",height:"0",zIndex:"350",pointerEvents:"none"});
-      map.getPane("mapPane").appendChild(canvas);
+      const pane=map.getPane("radarPane")||map.createPane("radarPane");\n      pane.style.zIndex="350";\n      pane.style.pointerEvents="none";\n      pane.appendChild(canvas);
       const gl=this._gl=canvas.getContext("webgl",{alpha:true,antialias:false,preserveDrawingBuffer:false});
       if(!gl){canvas.remove();throw new Error("WebGL is unavailable in this browser.");}
 
