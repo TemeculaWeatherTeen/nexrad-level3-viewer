@@ -1,115 +1,325 @@
 import "./style.css";
-import { unzip, gunzip, strFromU8 } from "fflate";
-import nexradLevel3Data from "nexrad-level-3-data";
-import { Buffer } from "buffer";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+import { loadArchive } from "./lib/archive.js";
+import { parseLevel3, drawPpi, productLabel, valueLabel, radarColor } from "./lib/level3.js";
 
-const state = { files: [], selected: 0, parsed: null };
-const $ = (s) => document.querySelector(s);
+const $ = id => document.getElementById(id);
+const state = { files:[], currentId:null, filtered:[], timer:null, map:null, radarLayer:null, siteMarker:null, rings:null, quadIds:[] };
+const PRODUCT_LABELS = {
+  56:"N0S · Storm-relative velocity",58:"NST · Storm tracking",59:"NHI · Hail index",
+  61:"NTV · Tornado vortex signature",62:"NSS · Storm structure",78:"N1P · 1-hour precipitation",
+  80:"NTP · Storm-total precipitation",94:"N0Q/NXQ · Digital base reflectivity",
+  141:"NMD · Mesocyclone",165:"N0H · Hydrometeor classification",
+  170:"DAA · Digital 1-hour accumulation",172:"DTA · Digital storm-total precipitation",
+  177:"HHC · Hybrid hydrometeor classification"
+};
 
 document.querySelector("#app").innerHTML = `
 <header class="topbar">
   <div class="brand"><div class="radar-mark">◉</div><div><b>NEXRAD <span>LEVEL III</span></b><small>HISTORICAL RADAR WORKSTATION</small></div></div>
-  <div class="top-actions"><span class="status-dot"></span><span>LOCAL FILE MODE</span></div>
+  <div class="top-actions"><span class="status-dot"></span><span>LOCAL PROCESSING · NO UPLOAD</span></div>
 </header>
 <main>
   <section class="intro">
-    <div><p class="eyebrow">RADAR DATA EXPLORER</p><h1>Level III Viewer</h1><p class="sub">Load archived NEXRAD Level III products, inspect metadata, and explore decoded product structures.</p></div>
-    <div class="station-chip"><small>EXAMPLE CASE</small><b>KNKX · 19 FEB 2005</b><span>08:00–11:00 PST</span></div>
+    <div><p class="eyebrow">RADAR DATA EXPLORER</p><h1>Level III Viewer</h1><p class="sub">Decode archived NEXRAD Level III messages, plot radial products on a geographic map, and animate historical scans.</p></div>
+    <div class="station-chip"><small>ARCHIVE WORKFLOW</small><b>KNKX · 19 FEB 2005</b><span>08:00–11:00 PST = 16:00–19:00 UTC</span></div>
   </section>
   <section class="upload-panel" id="dropzone">
-    <div class="upload-icon">⇧</div><div><b>Drop radar files or an archive here</b><p>Individual NEXRAD Level III files, ZIP archives, or gzip files</p></div>
-    <label class="primary-btn">Choose files<input id="fileInput" type="file" multiple accept=".zip,.gz,.tar,.n0r,.n0v,.n0s,.n1r,.n1v,.n2r,.n3r,*/*"></label>
-    <div class="hint">Files stay in your browser. Nothing is uploaded.</div>
+    <div class="upload-icon">⇧</div><div class="upload-copy"><b>Drop radar files or an archive here</b><p>Level III files · ZIP · TAR · TAR.Z · GZIP</p></div>
+    <label class="primary-btn">Choose files<input id="fileInput" type="file" multiple accept=".zip,.gz,.tgz,.tar,.z,.Z,.n0r,.n0v,.n0q,.n0s,.n0h,*/*"></label>
+    <button class="secondary-btn" id="clearBtn">Clear</button>
+    <div class="hint">Files stay on your device. Large archives may take a little time to unpack.</div>
+  </section>
+  <div class="load-status" id="loadStatus" aria-live="polite">Ready for radar data.</div>
+  <section class="controls">
+    <div class="control-group"><label for="productSelect">PRODUCT</label><select id="productSelect"><option value="all">All products</option></select></div>
+    <div class="control-group"><label for="tiltSelect">ELEVATION</label><select id="tiltSelect"><option value="all">All tilts</option></select></div>
+    <div class="control-group"><label for="viewSelect">DISPLAY</label><select id="viewSelect"><option value="map">Geographic map</option><option value="quad">Four-panel comparison</option></select></div>
+    <div class="control-group toggles"><label>MAP OVERLAYS</label><div><label class="check"><input id="ringsToggle" type="checkbox" checked> Range rings</label><label class="check"><input id="siteToggle" type="checkbox" checked> Radar site</label></div></div>
   </section>
   <section class="workspace">
     <aside class="sidebar">
       <div class="section-head"><b>FILE CATALOG</b><span id="fileCount">0 FILES</span></div>
-      <input id="search" class="search" placeholder="Filter by station, product, time…" />
+      <input id="search" class="search" placeholder="Filter station, product, time…" />
       <div id="fileList" class="file-list"><div class="empty">No files loaded yet.</div></div>
     </aside>
     <section class="detail">
-      <div class="section-head"><b>PRODUCT INSPECTOR</b><span id="parseStatus">WAITING FOR DATA</span></div>
-      <div id="placeholder" class="placeholder"><div class="radar-large">◉</div><h2>Load a Level III file</h2><p>Select a file to inspect its radar product, message metadata, and decoded fields.</p></div>
-      <div id="result" hidden><div class="meta-grid" id="metadata"></div><div class="product-toolbar"><div><b>Decoded structure</b><small>Parser output and field inspection</small></div><button id="jsonBtn" class="secondary-btn">Copy JSON</button></div><pre id="jsonOutput" class="json-view"></pre><div class="notice"><b>Rendering status</b><p id="renderNote">This first release inspects decoded structures; geographic radar rendering is not yet implemented.</p></div></div>
+      <div class="section-head"><b>RADAR DISPLAY</b><span id="parseStatus">WAITING FOR DATA</span></div>
+      <div class="radar-stage" id="mapStage"><div id="map"></div><div id="mapMessage" class="map-message">Load a Level III radar file to begin.</div></div>
+      <div id="quadStage" class="quad-stage" hidden>
+        <div class="quad-cell"><div class="quad-head"><select id="quad0"></select><span id="quadLabel0"></span></div><canvas id="quadCanvas0"></canvas></div>
+        <div class="quad-cell"><div class="quad-head"><select id="quad1"></select><span id="quadLabel1"></span></div><canvas id="quadCanvas1"></canvas></div>
+        <div class="quad-cell"><div class="quad-head"><select id="quad2"></select><span id="quadLabel2"></span></div><canvas id="quadCanvas2"></canvas></div>
+        <div class="quad-cell"><div class="quad-head"><select id="quad3"></select><span id="quadLabel3"></span></div><canvas id="quadCanvas3"></canvas></div>
+      </div>
+      <div class="legend-row"><div id="legend" class="legend"><b>RADAR LEGEND</b><span>Load a supported radial product.</span></div><div id="rangeInfo" class="range-info"></div></div>
+      <div class="timeline">
+        <div class="timeline-top"><b>SCAN TIMELINE</b><span id="timeLabel">—</span></div>
+        <div class="timeline-controls"><button id="prevBtn" class="icon-btn" title="Previous scan">◀</button><button id="playBtn" class="play-btn">▶ Play</button><button id="nextBtn" class="icon-btn" title="Next scan">▶</button><input id="timeline" type="range" min="0" max="0" value="0" disabled><span id="frameCount">0 / 0</span></div>
+      </div>
+      <div class="meta-grid" id="metadata"><div class="meta-card"><small>RADAR SITE</small><b>—</b></div><div class="meta-card"><small>PRODUCT</small><b>—</b></div><div class="meta-card"><small>SCAN TIME</small><b>—</b></div><div class="meta-card"><small>ELEVATION</small><b>—</b></div><div class="meta-card"><small>VCP</small><b>—</b></div><div class="meta-card"><small>FILE SIZE</small><b>—</b></div></div>
+      <div class="data-toolbar"><div><b>Message inspection</b><small>Decoded header, product metadata, packet summary and warnings</small></div><div><button id="jsonBtn" class="secondary-btn" disabled>Download JSON</button><button id="pngBtn" class="secondary-btn" disabled>Export PNG</button></div></div>
+      <pre id="inspection" class="inspection">No product selected.</pre>
     </section>
   </section>
 </main>
-<footer><span>NEXRAD LEVEL III VIEWER · OPEN SOURCE</span><span>Browser-side processing · No account or API key</span></footer>`;
+<footer><span>NEXRAD LEVEL III VIEWER · OPEN SOURCE</span><span>Local browser processing · NOAA Level III format</span></footer>`;
 
-const fileInput = $("#fileInput"), dropzone = $("#dropzone");
-fileInput.addEventListener("change", e => loadFiles([...e.target.files]));
-dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("drag"); });
-dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
-dropzone.addEventListener("drop", e => { e.preventDefault(); dropzone.classList.remove("drag"); loadFiles([...e.dataTransfer.files]); });
-$("#search").addEventListener("input", renderList);
-$("#jsonBtn").addEventListener("click", async () => {
-  if (!state.parsed) return;
-  await navigator.clipboard.writeText(JSON.stringify(state.parsed, null, 2));
-  $("#jsonBtn").textContent = "Copied";
-  setTimeout(() => $("#jsonBtn").textContent = "Copy JSON", 1200);
-});
+const fileInput=$("fileInput"), dropzone=$("dropzone");
+fileInput.addEventListener("change",e=>addFiles([...e.target.files]));
+dropzone.addEventListener("dragover",e=>{e.preventDefault();dropzone.classList.add("drag");});
+dropzone.addEventListener("dragleave",()=>dropzone.classList.remove("drag"));
+dropzone.addEventListener("drop",e=>{e.preventDefault();dropzone.classList.remove("drag");addFiles([...e.dataTransfer.files]);});
+$("clearBtn").addEventListener("click",clearFiles);
+$("search").addEventListener("input",renderList);
+$("productSelect").addEventListener("change",refreshFilters);
+$("tiltSelect").addEventListener("change",refreshFilters);
+$("viewSelect").addEventListener("change",toggleView);
+$("ringsToggle").addEventListener("change",updateOverlays);
+$("siteToggle").addEventListener("change",updateOverlays);
+$("timeline").addEventListener("input",e=>selectFiltered(Number(e.target.value)));
+$("prevBtn").addEventListener("click",()=>step(-1));
+$("nextBtn").addEventListener("click",()=>step(1));
+$("playBtn").addEventListener("click",togglePlayback);
+$("jsonBtn").addEventListener("click",downloadJson);
+$("pngBtn").addEventListener("click",downloadPng);
+for(let i=0;i<4;i++) $("quad"+i).addEventListener("change",()=>renderQuadCell(i));
 
-async function loadFiles(files) {
-  for (const file of files) {
-    try {
-      const name = file.name, bytes = new Uint8Array(await file.arrayBuffer());
-      if (/\.zip$/i.test(name)) {
-        const entries = unzip(bytes);
-        for (const [entryName, data] of Object.entries(entries)) if (isRadarFile(entryName)) state.files.push(makeEntry(entryName, data));
-      } else if (/\.gz$/i.test(name)) state.files.push(makeEntry(name.replace(/\.gz$/i, ""), gunzip(bytes)));
-      else if (/\.tar$/i.test(name)) state.files.push(...readTar(bytes));
-      else if (/\.z$/i.test(name)) throw new Error("Unix .Z compression is not supported yet. Decompress with 7-Zip, then load the .tar or extracted files.");
-      else state.files.push(makeEntry(name, bytes));
-    } catch (err) { alert(`Could not load ${file.name}: ${err.message}`); }
+initMap();
+
+async function addFiles(files){
+  if(!files.length)return;
+  stopPlayback();
+  let loaded=0, skipped=0;
+  for(const file of files){
+    setStatus(`Reading ${file.name}…`);
+    try{
+      if(file.size>1024*1024*1024)throw new Error("File exceeds the 1 GB safety limit.");
+      const extracted=loadArchive(file.name,new Uint8Array(await file.arrayBuffer()));
+      if(!extracted.length){skipped++;continue;}
+      for(const entry of extracted){
+        const meta=quickMeta(entry.bytes,entry.name);
+        state.files.push({id:crypto.randomUUID(),name:entry.name,path:entry.path||entry.name,bytes:entry.bytes,meta,parsed:null,parseError:null});
+        loaded++;
+      }
+    }catch(error){skipped++;console.error(error);setStatus(`${file.name}: ${error.message}`);}
+    await yieldToUI();
   }
+  state.files.sort((a,b)=>(a.meta.timestamp||"").localeCompare(b.meta.timestamp||""));
+  populateProducts();
   renderList();
-  if (state.files.length) selectFile(0);
+  if(state.files.length){$("productSelect").value=state.files.at(-1).meta.product||"all";refreshFilters(true);}
+  setStatus(`Loaded ${loaded.toLocaleString()} file(s)${skipped?`; ${skipped} file(s) skipped or failed`:""}. Select a product and scan.`);
 }
-function isRadarFile(name) { return !name.endsWith("/") && !/\/__MACOSX\//.test(name) && !/\.DS_Store$/i.test(name); }
-function makeEntry(name, bytes) {
-  const base = name.split("/").pop();
-  const match = base.match(/([A-Z]{3})_([A-Z0-9]{3})_(\d{4})_(\d{2})_(\d{2})_(\d{2})_(\d{2})_(\d{2})/i);
-  return { name: base, path: name, bytes, station: match?.[1] || inferStation(base), product: match?.[2] || inferProduct(base), timestamp: match ? `${match[3]}-${match[4]}-${match[5]} ${match[6]}:${match[7]}:${match[8]} UTC` : "Not identified" };
-}
-function inferStation(name) { return name.match(/(?:^|_)([A-Z]{4})(?:_|$)/i)?.[1] || "Unknown"; }
-function inferProduct(name) { return name.match(/(?:^|_)(N[0-9][A-Z]|[A-Z]{3})(?:_|$)/i)?.[1] || "Unknown"; }
-function readTar(bytes) {
-  const out = []; let offset = 0;
-  while (offset + 512 <= bytes.length) {
-    const h = bytes.subarray(offset, offset + 512);
-    if (h.every(v => v === 0)) break;
-    const name = strFromU8(h.subarray(0,100)).replace(/\0.*$/s,"");
-    const size = parseInt(strFromU8(h.subarray(124,136)).replace(/\0/g,"").trim() || "0", 8) || 0;
-    const start = offset + 512;
-    if (name && size && start + size <= bytes.length && isRadarFile(name)) out.push(makeEntry(name, bytes.slice(start,start+size)));
-    offset = start + Math.ceil(size/512)*512;
+function quickMeta(bytes,name){
+  const meta={name,station:"Unknown",product:"Unknown",code:null,elevation:null,timestamp:filenameTime(name),lat:null,lon:null,vcp:null};
+  if(bytes.length>=150){
+    const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const ascii=new TextDecoder("ascii");
+    if(ascii.decode(bytes.subarray(0,4))==="SDUS"){
+      meta.station=ascii.decode(bytes.subarray(7,11)).trim();
+      meta.product=ascii.decode(bytes.subarray(21,24)).trim();
+      meta.code=v.getInt16(60,false);
+      meta.lat=v.getInt32(50,false)/1000;meta.lon=v.getInt32(54,false)/1000;
+      meta.vcp=v.getInt16(64,false);
+      meta.elevationNumber=v.getInt16(86,false);
+      if(!meta.timestamp){
+        const day=v.getInt16(76,false),seconds=v.getInt32(78,false);
+        if(day>0&&seconds>=0)meta.timestamp=new Date(Date.UTC(1970,0,1)+(day-1)*86400000+seconds*1000).toISOString();
+      }
+    }
   }
-  return out;
+  return meta;
 }
-function renderList() {
-  $("#fileCount").textContent = `${state.files.length} FILES`;
-  const q = $("#search").value.toLowerCase();
-  const rows = state.files.map((f,index)=>({...f,index})).filter(f => `${f.name} ${f.station} ${f.product} ${f.timestamp}`.toLowerCase().includes(q));
-  $("#fileList").innerHTML = rows.length ? rows.map(f => `<button class="file-row ${f.index===state.selected?"active":""}" data-index="${f.index}"><span class="file-code">${escapeHtml(f.product)}</span><span class="file-info"><b>${escapeHtml(f.name)}</b><small>${escapeHtml(f.station)} · ${escapeHtml(f.timestamp)}</small></span></button>`).join("") : '<div class="empty">No matching files.</div>';
-  document.querySelectorAll(".file-row").forEach(btn => btn.addEventListener("click",()=>selectFile(Number(btn.dataset.index))));
+function filenameTime(name){
+  const m=name.match(/(?:^|\/)(?:[A-Z]{3,4}_)?[A-Z0-9]{3}_?(\d{4})[_-]?(\d{2})[_-]?(\d{2})[_-]?(\d{2})[_-]?(\d{2})[_-]?(\d{2})/i);
+  if(!m)return null;
+  return new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6])).toISOString();
 }
-function selectFile(index) {
-  state.selected = index; const entry = state.files[index]; if (!entry) return;
-  renderList(); $("#placeholder").hidden = true; $("#result").hidden = false; $("#parseStatus").textContent = "DECODING…";
-  $("#metadata").innerHTML = [["RADAR SITE",entry.station],["PRODUCT",entry.product],["FILE",entry.name],["SIZE",formatBytes(entry.bytes.length)],["TIMESTAMP",entry.timestamp],["SOURCE","Local file"]].map(([k,v])=>`<div class="meta-card"><small>${k}</small><b>${escapeHtml(String(v))}</b></div>`).join("");
-  try {
-    const decoded = nexradLevel3Data(Buffer.from(entry.bytes), { logger: false });
-    state.parsed = decoded; $("#jsonOutput").textContent = JSON.stringify(decoded,null,2); $("#parseStatus").textContent = "PARSED";
-    const keys = findKeys(decoded);
-    $("#renderNote").textContent = keys.length ? `Decoded fields found: ${keys.slice(0,12).join(", ")}. Geographic rendering still requires product-specific radial/raster adapters and validation.` : "No recognized data arrays found. Inspect the JSON; this product may be unsupported or contain text/vector symbology.";
-  } catch (err) {
-    state.parsed = null; $("#jsonOutput").textContent = `Decoder error:\n${err.stack || err}`; $("#parseStatus").textContent = "DECODE ERROR"; $("#renderNote").textContent = "This file could not be decoded by the current parser.";
+function populateProducts(){
+  const products=[...new Set(state.files.map(f=>f.meta.product).filter(p=>p&&p!=="Unknown"))].sort();
+  $("productSelect").innerHTML='<option value="all">All products</option>'+products.map(p=>`<option value="${escapeAttr(p)}">${escapeHtml(p)} · ${escapeHtml(PRODUCT_LABELS[state.files.find(f=>f.meta.product===p)?.meta.code]||p)}</option>`).join("");
+}
+function refreshFilters(keepSelection=false){
+  const product=$("productSelect").value;
+  const candidates=state.files.filter(f=>product==="all"||f.meta.product===product);
+  const tilts=[...new Set(candidates.map(f=>f.meta.elevationNumber).filter(v=>v!==null&&v!==undefined))].sort((a,b)=>a-b);
+  const currentTilt=$("tiltSelect").value;
+  $("tiltSelect").innerHTML='<option value="all">All tilts</option>'+tilts.map(v=>`<option value="${v}">${(v/10).toFixed(1)}° (tilt ${v})</option>`).join("");
+  if(tilts.some(v=>String(v)===currentTilt))$("tiltSelect").value=currentTilt;
+  const tilt=$("tiltSelect").value;
+  state.filtered=candidates.filter(f=>tilt==="all"||String(f.meta.elevationNumber)===tilt);
+  if(!state.filtered.length){renderList();return;}
+  const current=state.files.find(f=>f.id===state.currentId);
+  let next=keepSelection&&current?state.filtered.find(f=>f.id===current.id):null;
+  if(!next)next=state.filtered.at(-1);
+  $("timeline").max=Math.max(0,state.filtered.length-1);
+  $("timeline").disabled=state.filtered.length<2;
+  selectFile(next.id);
+}
+function renderList(){
+  const q=$("search").value.toLowerCase();
+  const list=state.files.filter(f=>`${f.name} ${f.meta.station} ${f.meta.product} ${f.meta.timestamp||""}`.toLowerCase().includes(q));
+  $("fileCount").textContent=`${state.files.length.toLocaleString()} FILES`;
+  $("fileList").innerHTML=list.length?list.map(f=>`<button class="file-row ${f.id===state.currentId?"active":""}" data-id="${f.id}"><span class="file-code">${escapeHtml(f.meta.product)}</span><span class="file-info"><b>${escapeHtml(f.name)}</b><small>${escapeHtml(f.meta.station)} · ${escapeHtml(formatTime(f.meta.timestamp))}</small></span></button>`).join(""):'<div class="empty">No matching files.</div>';
+  $("fileList").querySelectorAll(".file-row").forEach(btn=>btn.addEventListener("click",()=>selectFile(btn.dataset.id)));
+}
+function selectFiltered(index){const file=state.filtered[index];if(file)selectFile(file.id);}
+function selectFile(id){
+  stopPlayback();
+  const file=state.files.find(f=>f.id===id);if(!file)return;
+  state.currentId=id;
+  const timelineIndex=state.filtered.findIndex(f=>f.id===id);
+  if(timelineIndex>=0)$("timeline").value=timelineIndex;
+  $("frameCount").textContent=`${Math.max(0,timelineIndex+1)} / ${state.filtered.length}`;
+  $("timeLabel").textContent=formatTime(file.meta.timestamp);
+  renderList();
+  if(!file.parsed&&!file.parseError){
+    $("parseStatus").textContent="DECODING…";setStatus(`Decoding ${file.name}…`);
+    try{file.parsed=parseLevel3(file.bytes);file.meta.station=file.parsed.product.abbreviation?file.meta.station:file.meta.station;file.meta.code=file.parsed.product.code;}
+    catch(error){file.parseError=error.message;}
+  }
+  if(file.parseError){
+    $("parseStatus").textContent="DECODE ERROR";$("mapMessage").textContent=file.parseError;
+    $("inspection").textContent=file.parseError;$("jsonBtn").disabled=true;$("pngBtn").disabled=true;
+    updateMetadata(file,null);return;
+  }
+  const parsed=file.parsed;
+  $("parseStatus").textContent=parsed.radialPackets.length?"RADIAL DATA DECODED":"MESSAGE DECODED";
+  $("mapMessage").textContent=parsed.radialPackets.length?"":"This product contains no supported radial packet. See message inspection for details.";
+  updateMetadata(file,parsed);renderMap(parsed);renderLegend(parsed);
+  $("inspection").textContent=JSON.stringify(summarize(parsed),null,2);
+  $("jsonBtn").disabled=false;$("pngBtn").disabled=!parsed.radialPackets.length;
+  setStatus(`Decoded ${file.name} · ${parsed.radialPackets.length} radial packet(s)`);
+  if($("viewSelect").value==="quad")populateQuadOptions();
+}
+function updateMetadata(file,parsed){
+  const p=parsed?.product||{};
+  const rows=[
+    ["RADAR SITE",parsed?.header?.radarId||file.meta.station],
+    ["PRODUCT",p.abbreviation||file.meta.product],
+    ["SCAN TIME",formatTime(file.meta.timestamp)],
+    ["ELEVATION",p.elevationAngle!==undefined?`${p.elevationAngle.toFixed(1)}°`:file.meta.elevationNumber!=null?`Tilt ${file.meta.elevationNumber}`:"—"],
+    ["VCP",p.vcp??file.meta.vcp??"—"],
+    ["FILE SIZE",formatBytes(file.bytes.length)]
+  ];
+  $("metadata").innerHTML=rows.map(([k,v])=>`<div class="meta-card"><small>${k}</small><b>${escapeHtml(String(v??"—"))}</b></div>`).join("");
+}
+function renderMap(parsed){
+  if(!state.map)return;
+  if(state.radarLayer){state.map.removeLayer(state.radarLayer);state.radarLayer=null;}
+  const p=parsed.product,packet=parsed.radialPackets[0];
+  if(!packet)return;
+  const canvas=document.createElement("canvas");
+  const info=drawPpi(canvas,parsed,{size:1000});
+  const lat=p.latitude,lon=p.longitude;
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+  const latSpan=info.rangeKm/111.32,lonSpan=info.rangeKm/(111.32*Math.max(.15,Math.cos(lat*Math.PI/180)));
+  const bounds=[[lat-latSpan,lon-lonSpan],[lat+latSpan,lon+lonSpan]];
+  state.radarLayer=L.imageOverlay(canvas.toDataURL("image/png"),bounds,{opacity:.92,interactive:false}).addTo(state.map);
+  state.map.setView([lat,lon],Math.max(5,Math.min(9,Math.floor(9-Math.log2(Math.max(1,info.rangeKm/120))))));
+  updateOverlays();
+  $("rangeInfo").textContent=`Max range ${info.rangeKm.toFixed(1)} km · ${info.radials} radials`;
+}
+function initMap(){
+  state.map=L.map("map",{zoomControl:true,preferCanvas:true}).setView([32.9,-117.0],7);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(state.map);
+  state.rings=L.layerGroup().addTo(state.map);
+}
+function updateOverlays(){
+  if(!state.map)return;
+  if(state.rings)state.rings.clearLayers();
+  const file=state.files.find(f=>f.id===state.currentId),p=file?.parsed?.product;
+  if(!p)return;
+  if($("siteToggle").checked){
+    if(state.siteMarker)state.map.removeLayer(state.siteMarker);
+    state.siteMarker=L.circleMarker([p.latitude,p.longitude],{radius:5,color:"#ffffff",weight:2,fillColor:"#22a8e0",fillOpacity:1}).bindTooltip(`${file.meta.station} radar`).addTo(state.map);
+  }else if(state.siteMarker){state.map.removeLayer(state.siteMarker);state.siteMarker=null;}
+  if($("ringsToggle").checked&&state.rings){
+    const max=(file.parsed.radialPackets[0]?.firstBin+file.parsed.radialPackets[0]?.numberBins)*file.parsed.radialPackets[0]?.rangeScale;
+    for(let km=50;km<=max;km+=50)L.circle([p.latitude,p.longitude],{radius:km*1000,color:"#d9e5ef",weight:1,opacity:.35,fill:false,dashArray:"4 6"}).addTo(state.rings).bindTooltip(`${km} km`);
   }
 }
-function findKeys(obj,prefix="",out=[]) {
-  if (!obj || typeof obj !== "object" || out.length > 100) return out;
-  for (const [k,v] of Object.entries(obj)) { const p = prefix ? `${prefix}.${k}` : k; if (ArrayBuffer.isView(v)||Array.isArray(v)) out.push(p); else if (v && typeof v === "object") findKeys(v,p,out); }
-  return out;
+function renderLegend(parsed){
+  const code=parsed.product.code;
+  if(code===165){
+    $("legend").innerHTML='<b>HYDROMETEOR CLASS</b><span class="legend-chip" style="--c:#00a64a">Biological</span><span class="legend-chip" style="--c:#8b6b42">Clutter/AP</span><span class="legend-chip" style="--c:#a7e5ff">Ice</span><span class="legend-chip" style="--c:#00d9ed">Rain</span><span class="legend-chip" style="--c:#f2dc00">Graupel</span><span class="legend-chip" style="--c:#e51c23">Hail</span>';
+  }else if(code===56){
+    $("legend").innerHTML='<b>STORM-RELATIVE VELOCITY</b><span class="velocity-bar"></span><span>Encoded 4-bit data levels (0–15); velocity units require product-specific scale metadata.</span>';
+  }else if(code===94){
+    $("legend").innerHTML='<b>REFLECTIVITY · dBZ</b><span class="reflectivity-bar"></span><span>−10</span><span>0</span><span>20</span><span>40</span><span>60+</span>';
+  }else{
+    $("legend").innerHTML=`<b>${escapeHtml(valueLabel(parsed).toUpperCase())}</b><span>Product-specific palette</span>`;
+  }
 }
-function formatBytes(n) { return n < 1024 ? `${n} B` : `${(n/1024).toFixed(1)} KB`; }
-function escapeHtml(s) { return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function toggleView(){
+  const quad=$("viewSelect").value==="quad";
+  $("mapStage").hidden=quad;$("quadStage").hidden=!quad;
+  if(quad)populateQuadOptions();
+  else setTimeout(()=>state.map?.invalidateSize(),100);
+}
+function populateQuadOptions(){
+  const options=state.files.map(f=>({id:f.id,label:`${f.meta.station} · ${f.meta.product} · ${formatTime(f.meta.timestamp)}`}));
+  for(let i=0;i<4;i++){
+    const el=$("quad"+i),existing=el.value;
+    el.innerHTML=options.map(o=>`<option value="${o.id}">${escapeHtml(o.label)}</option>`).join("");
+    const id=state.quadIds[i]||state.currentId||state.files[Math.min(i,state.files.length-1)]?.id;
+    if(options.some(o=>o.id===existing))el.value=existing;else if(id)el.value=id;
+    state.quadIds[i]=el.value;
+    renderQuadCell(i);
+  }
+}
+function renderQuadCell(i){
+  const id=$("quad"+i).value,file=state.files.find(f=>f.id===id);if(!file)return;
+  if(!file.parsed&&!file.parseError){try{file.parsed=parseLevel3(file.bytes);}catch(e){file.parseError=e.message;}}
+  const canvas=$("quadCanvas"+i),ctx=canvas.getContext("2d");
+  if(file.parsed?.radialPackets.length){drawPpi(canvas,file.parsed,{size:520});$("quadLabel"+i).textContent=`${file.meta.station} · ${file.meta.product}`;}
+  else{canvas.width=520;canvas.height=520;ctx.fillStyle="#8fa5ba";ctx.fillRect(0,0,520,520);ctx.fillStyle="#15263a";ctx.font="14px sans-serif";ctx.fillText(file.parseError||"No radial packet",25,260);$("quadLabel"+i).textContent=file.meta.product;}
+  state.quadIds[i]=id;
+}
+function step(direction){
+  if(!state.filtered.length)return;
+  const i=state.filtered.findIndex(f=>f.id===state.currentId);
+  const next=(i+direction+state.filtered.length)%state.filtered.length;
+  selectFile(state.filtered[next].id);
+}
+function togglePlayback(){
+  if(state.timer){stopPlayback();return;}
+  if(state.filtered.length<2)return;
+  $("playBtn").textContent="Ⅱ Pause";
+  state.timer=setInterval(()=>step(1),650);
+}
+function stopPlayback(){if(state.timer){clearInterval(state.timer);state.timer=null;}$("playBtn").textContent="▶ Play";}
+function clearFiles(){
+  stopPlayback();state.files=[];state.filtered=[];state.currentId=null;
+  $("fileList").innerHTML='<div class="empty">No files loaded yet.</div>';$("fileCount").textContent="0 FILES";
+  $("productSelect").innerHTML='<option value="all">All products</option>';$("tiltSelect").innerHTML='<option value="all">All tilts</option>';
+  $("timeline").value=0;$("timeline").max=0;$("timeline").disabled=true;$("frameCount").textContent="0 / 0";
+  $("metadata").innerHTML="";$("inspection").textContent="No product selected.";$("parseStatus").textContent="WAITING FOR DATA";
+  $("legend").innerHTML="<b>RADAR LEGEND</b><span>Load a supported radial product.</span>";$("rangeInfo").textContent="";
+  if(state.radarLayer){state.map.removeLayer(state.radarLayer);state.radarLayer=null;}
+  $("mapMessage").textContent="Load a Level III radar file to begin.";$("jsonBtn").disabled=true;$("pngBtn").disabled=true;
+  setStatus("File catalog cleared.");
+}
+function summarize(parsed){
+  return {header:parsed.header,product:parsed.product,radialPackets:parsed.radialPackets.map(p=>({packetCode:`0x${p.packetCode.toString(16)}`,encoding:p.encoding,firstBin:p.firstBin,numberBins:p.numberBins,rangeScaleKm:p.rangeScale,numberRadials:p.numberRadials,radials:p.radials.length,exampleRadial:p.radials[0]?{startAngle:p.radials[0].startAngle,angleDelta:p.radials[0].angleDelta,firstValues:p.radials[0].bins.slice(0,24)}:null})),warnings:parsed.warnings};
+}
+function downloadJson(){
+  const file=state.files.find(f=>f.id===state.currentId);if(!file?.parsed)return;
+  const blob=new Blob([JSON.stringify(summarize(file.parsed),null,2)],{type:"application/json"});
+  downloadBlob(blob,`${safeName(file.name)}.json`);
+}
+function downloadPng(){
+  const file=state.files.find(f=>f.id===state.currentId);if(!file?.parsed?.radialPackets.length)return;
+  const canvas=document.createElement("canvas");drawPpi(canvas,file.parsed,{size:1800});
+  canvas.toBlob(blob=>{if(blob)downloadBlob(blob,`${safeName(file.name)}-ppi.png`);});
+}
+function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
+function safeName(name){return name.replace(/[^a-z0-9_-]+/gi,"_").replace(/^_+|_+$/g,"");}
+function setStatus(message){$("loadStatus").textContent=message;}
+function formatTime(value){if(!value)return"Time unavailable";const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toISOString().replace("T"," ").replace(".000Z"," UTC");}
+function formatBytes(n){return n<1024?`${n} B`:`${(n/1024).toFixed(1)} KB`;}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function escapeAttr(s){return escapeHtml(s);}
+function yieldToUI(){return new Promise(resolve=>setTimeout(resolve,0));}
