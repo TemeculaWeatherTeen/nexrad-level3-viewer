@@ -9,7 +9,7 @@ A browser-based NEXRAD Level III archive viewer for historical radar analysis. F
 - Decode the Level III message header, product description, symbology layers, radial packet code 16, and 16-level RLE radial packet AF1F.
 - Plot radial products on an interactive Leaflet map with OpenStreetMap basemap, radar-site marker, and range rings.
 - Animate scans through a product/elevation-filtered timeline.
-- Compare four scans/products in a synchronized four-panel layout.
+- Compare four products or scans side-by-side; the panels follow the selected timeline time while retaining their individual product selections.
 - Export the current PPI as PNG and the decoded message summary as JSON.
 - Inspect tabular text blocks and parser warnings for non-radial products.
 
