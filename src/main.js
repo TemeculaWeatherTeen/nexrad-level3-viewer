@@ -271,9 +271,9 @@ function populateQuadOptions(){
   const options=state.files.map(f=>({id:f.id,label:`${f.meta.station} · ${f.meta.product} · ${formatTime(f.meta.timestamp)}`}));
   const current=state.files.find(f=>f.id===state.currentId);
   for(let i=0;i<4;i++){
-    const el=$("quad"+i),existing=el.value;
+    const el=$("quad"+i);
     el.innerHTML=options.map(o=>`<option value="${o.id}">${escapeHtml(o.label)}</option>`).join("");
-    let id=state.quadIds[i]||existing;
+    let id=state.quadIds[i];
     if(!options.some(o=>o.id===id)){
       const used=state.quadIds.slice(0,i).map(q=>state.files.find(f=>f.id===q)?.meta.product);
       const pool=state.files.filter(f=>f.meta.product&&!used.includes(f.meta.product));
