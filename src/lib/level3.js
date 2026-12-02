@@ -306,7 +306,7 @@ export function radarColor(parsed,value){
     return colors[Math.max(0,Math.min(15,Math.round(value)))];
   }
   if([28,30].includes(code)){
-    const colors=["#000000","#3b4cc0","#3288bd","#20a486","#8cba4a","#e6c229","#e07b27","#c42b31"];
+    const colors=["#000000","#767676","#9c9c9c","#00bb00","#ff0000","#d07000","#ffff00","#77007d"];
     return colors[Math.max(0,Math.min(7,Math.round(value)))];
   }
   if([78,79,80].includes(code)){
