@@ -141,7 +141,12 @@ export function parseLevel3(input) {
   } else if (product.symbologyOffset > 0) {
     result.warnings.push("Symbology offset points outside the file.");
   }
-  if (!result.radialPackets.length) result.warnings.push("No supported radial data packet was found. This product may be tabular, vector, legacy, or not yet supported.");
+  if (product.tabularOffset > 0) {
+    try { result.tabular = parseTabular(dataView, 30 + product.tabularOffset * 2); }
+    catch (error) { result.warnings.push(`Tabular block could not be decoded: ${error.message}`); }
+  }
+  if (product.graphicOffset > 0) result.warnings.push("A graphic block is present; vector/symbol packet rendering is not implemented yet.");
+  if (!result.radialPackets.length && !result.tabular) result.warnings.push("No supported radial or tabular data block was found. This product may use a vector, raster, or legacy packet not yet supported.");
   return result;
 }
 
@@ -208,6 +213,35 @@ function parseRleRadial(view,offset,product){
     radials.push({startAngle,angleDelta,bins:bins.slice(0,numberBins),raw:bins.slice(0,numberBins)});
   }
   return {packetCode:code,firstBin,numberBins,iSweepCenter,jSweepCenter,rangeScale,packetScale,numberRadials,radials,endOffset:p,encoding:"rle4"};
+}
+
+function parseTabular(view,offset){
+  const s=o=>view.getInt16(o,false),u=o=>view.getUint16(o,false),i=o=>view.getInt32(o,false);
+  let p=offset;
+  if(p+8>view.byteLength)throw new Error("Truncated tabular block header.");
+  const divider=s(p),blockId=s(p+2),blockLength=i(p+4);p+=8;
+  if(divider!==-1||blockId!==3)throw new Error(`Unexpected tabular block header (${divider}, ${blockId}).`);
+  if(blockLength<1||offset+blockLength>view.byteLength)throw new Error("Tabular block length exceeds message.");
+  p+=18+102;
+  if(p+6>view.byteLength||s(p)!==-1)throw new Error("Missing tabular text divider.");
+  p+=2;
+  const totalPages=u(p);p+=2;
+  const charactersPerLine=u(p);p+=2;
+  const pages=[];
+  for(let page=0;page<totalPages&&p+2<=view.byteLength;p+=2){
+    const lines=[];let line="";
+    while(p+2<=view.byteLength){
+      const word=s(p);p+=2;
+      if(word===-1)break;
+      if(word!==0x0050){
+        line+=String.fromCharCode((word>>8)&255)+String.fromCharCode(word&255);
+        while(charactersPerLine>0&&line.length>=charactersPerLine){lines.push(line.slice(0,charactersPerLine));line=line.slice(charactersPerLine);}
+      }
+    }
+    if(line.trim())lines.push(line);
+    pages.push(lines);
+  }
+  return {blockId,totalPages,charactersPerLine,pages,text:pages.map(lines=>lines.join("\\n")).join("\\n\\n")};
 }
 
 export function flattenRadials(parsed){
