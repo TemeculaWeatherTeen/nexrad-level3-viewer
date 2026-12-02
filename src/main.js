@@ -317,11 +317,15 @@ function updateOverlays(){
 function renderLegend(parsed){
   const code=parsed.product.code;
   if([19,20,21].includes(code)){
-    $("legend").innerHTML='<b>BASE REFLECTIVITY · 16 LEVELS</b><span class="reflectivity-bar"></span><span>16-level category values; mode-specific dBZ ranges</span>';
+    $("legend").innerHTML='<b>BASE REFLECTIVITY · 16 LEVELS</b><span class="reflectivity-bar"></span><span>Legacy reflectivity categories; use the original product specification for exact thresholds</span>';
   }else if([25,26,27,56].includes(code)){
-    $("legend").innerHTML='<b>RADIAL VELOCITY · 16 LEVELS</b><span class="velocity-bar"></span><span>Negative = toward radar · Positive = away · knots categories</span>';
+    $("legend").innerHTML='<b>RADIAL VELOCITY · 16 LEVELS</b><span class="velocity-bar"></span><span>Cool colors = toward radar · Warm colors = away · category values</span>';
+  }else if([28,30].includes(code)){
+    $("legend").innerHTML='<b>SPECTRUM WIDTH · 8 LEVELS</b><span class="spectrum-bar"></span><span>Velocity dispersion categories</span>';
+  }else if([78,79,80].includes(code)){
+    $("legend").innerHTML='<b>PRECIPITATION ACCUMULATION · 16 LEVELS</b><span class="precip-bar"></span><span>Category colors; inspect tabular block for product parameters</span>';
   }else if([99,154].includes(code)){
-    $("legend").innerHTML='<b>DIGITAL VELOCITY · m/s</b><span class="velocity-bar"></span><span>Negative = toward radar · Positive = away</span>';
+    $("legend").innerHTML='<b>DIGITAL RADIAL VELOCITY · m/s</b><span class="velocity-bar"></span><span>Negative = toward radar · Positive = away</span>';
   }else if(code===165){
     $("legend").innerHTML='<b>HYDROMETEOR CLASS</b><span class="legend-chip" style="--c:#00a64a">Biological</span><span class="legend-chip" style="--c:#8b6b42">Clutter/AP</span><span class="legend-chip" style="--c:#a7e5ff">Ice</span><span class="legend-chip" style="--c:#00d9ed">Rain</span><span class="legend-chip" style="--c:#f2dc00">Graupel</span><span class="legend-chip" style="--c:#e51c23">Hail</span>';
   }else if([94,153].includes(code)){
