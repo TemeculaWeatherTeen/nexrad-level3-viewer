@@ -20,8 +20,8 @@ void main(){
   if(radius>1.0){ gl_FragColor=vec4(0.0); return; }
   float azimuth=atan(delta.x,delta.y);
   if(azimuth<0.0) azimuth+=6.28318530718;
-  float radial=floor(azimuth/6.28318530718*u_radials);
-  float bin=floor(radius*(u_first_bin+u_bins)-u_first_bin);
+  float radial=azimuth/6.28318530718*u_radials;
+  float bin=radius*(u_first_bin+u_bins)-u_first_bin;
   if(bin<0.0 || bin>=u_bins){ gl_FragColor=vec4(0.0); return; }
   vec2 texCoord=vec2((bin+0.5)/u_bins,(radial+0.5)/u_radials);
   gl_FragColor=texture2D(u_data,texCoord);
@@ -62,7 +62,7 @@ export function createPolarRadarLayer(L,parsed){
   const bins=Math.max(1,packet.numberBins),radials=Math.max(1,packet.radials.length);
   const pixels=new Uint8Array(bins*radials*4);
 
-  // Pack the original polar gates into a nearest-sampled RGBA texture.
+  // Preserve native polar gates; the shader interpolates between adjacent gates for smoother display.
   for(const radial of packet.radials){
     const angle=((radial.startAngle+Math.abs(radial.angleDelta||1)*0.5)%360+360)%360;
     const row=Math.min(radials-1,Math.floor(angle/360*radials));
@@ -106,8 +106,8 @@ export function createPolarRadarLayer(L,parsed){
       this._texture=gl.createTexture();
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D,this._texture);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
@@ -124,7 +124,7 @@ export function createPolarRadarLayer(L,parsed){
     _draw(){
       const map=this._map,canvas=this._canvas,gl=this._gl;
       if(!map||!gl)return;
-      const size=map.getSize(),dpr=Math.min(2,window.devicePixelRatio||1);
+      const size=map.getSize(),dpr=Math.min(3,window.devicePixelRatio||1);
       canvas.width=Math.max(1,Math.round(size.x*dpr));
       canvas.height=Math.max(1,Math.round(size.y*dpr));
       gl.viewport(0,0,canvas.width,canvas.height);
