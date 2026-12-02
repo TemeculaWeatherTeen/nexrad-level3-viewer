@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { uncompressUnixZ } from "../src/lib/archive.js";
+import { uncompressUnixZ, readTar } from "../src/lib/archive.js";
 
 function pack9(codes) {
   const out=[];let bits=0,count=0;
@@ -17,7 +17,6 @@ test("decompresses a small UNIX compress LZW stream",()=>{
   assert.equal(new TextDecoder().decode(bytes),"ABC");
 });
 
-import { readTar } from "../src/lib/archive.js";
 
 test("TAR extraction keeps Level III messages and skips status text files",()=>{
   const enc=new TextEncoder();
