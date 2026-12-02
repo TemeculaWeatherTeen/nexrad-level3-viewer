@@ -192,7 +192,19 @@ function renderList(){
   const list=state.files.filter(f=>`${f.name} ${f.meta.station} ${f.meta.product} ${f.meta.timestamp||""}`.toLowerCase().includes(q));
   $("fileCount").textContent=`${state.files.length.toLocaleString()} FILES`;
   $("fileList").innerHTML=list.length?list.map(f=>`<button class="file-row ${f.id===state.currentId?"active":""}" data-id="${f.id}"><span class="file-code">${escapeHtml(f.meta.product)}</span><span class="file-info"><b>${escapeHtml(f.name)}</b><small>${escapeHtml(f.meta.station)} · ${escapeHtml(formatTime(f.meta.timestamp))}</small></span></button>`).join(""):'<div class="empty">No matching files.</div>';
-  $("fileList").querySelectorAll(".file-row").forEach(btn=>btn.addEventListener("click",()=>selectFile(btn.dataset.id)));
+  $("fileList").querySelectorAll(".file-row").forEach(btn=>btn.addEventListener("click",()=>{
+    const file=state.files.find(f=>f.id===btn.dataset.id);
+    if(file){
+      const productChanged=file.meta.product&&$("productSelect").value!==file.meta.product;
+      const tiltChanged=file.meta.elevationNumber!=null&&$("tiltSelect").value!==String(file.meta.elevationNumber);
+      if(productChanged||tiltChanged){
+        $("productSelect").value=file.meta.product||"all";
+        $("tiltSelect").value=file.meta.elevationNumber!=null?String(file.meta.elevationNumber):"all";
+        refreshFilters(true);
+      }
+    }
+    selectFile(btn.dataset.id);
+  }));
 }
 function selectFiltered(index){const file=state.filtered[index];if(file)selectFile(file.id);}
 function selectFile(id){
