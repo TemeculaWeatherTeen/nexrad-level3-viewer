@@ -228,7 +228,7 @@ function parseTabular(view,offset){
   const totalPages=u(p);p+=2;
   const charactersPerLine=u(p);p+=2;
   const pages=[];
-  for(let page=0;page<totalPages&&p+2<=view.byteLength;p+=2){
+  for(let page=0;page<totalPages&&p+2<=view.byteLength;page++){
     const lines=[];let line="";
     while(p+2<=view.byteLength){
       const word=s(p);p+=2;
@@ -241,7 +241,7 @@ function parseTabular(view,offset){
     if(line.trim())lines.push(line);
     pages.push(lines);
   }
-  return {blockId,totalPages,charactersPerLine,pages,text:pages.map(lines=>lines.join("\\n")).join("\\n\\n")};
+  return {blockId,totalPages,charactersPerLine,pages,text:pages.map(lines=>lines.join("\n")).join("\n\n")};
 }
 
 export function flattenRadials(parsed){
