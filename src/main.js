@@ -307,7 +307,7 @@ function renderMap(parsed){
 
 function initMap(){
   state.map=L.map("map",{zoomControl:true,preferCanvas:true}).setView([32.9,-117.0],7);
-  const tileUrl=`https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=${encodeURIComponent(MAPTILER_KEY)}`;
+  const tileUrl=`https://api.maptiler.com/maps/streets-v4-dark/256/{z}/{x}/{y}.png?key=${encodeURIComponent(MAPTILER_KEY)}`;
   const tiles=L.tileLayer(tileUrl,{maxZoom:20,tileSize:256,crossOrigin:true,attribution:'© <a href="https://www.maptiler.com/copyright/">MapTiler</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(state.map);
   tiles.on("tileerror",()=>setStatus("MapTiler tiles could not load. Check the VITE_MAPTILER_KEY GitHub secret and its allowed domains."));
   if(!MAPTILER_KEY)setStatus("MapTiler key not configured. Add the VITE_MAPTILER_KEY GitHub Actions secret to load the dark basemap.");
