@@ -290,22 +290,45 @@ export function decodeDisplayValue(parsed,raw){
   if([99,154].includes(code))return `${Number(raw).toFixed(1)} m/s`;
   return raw;
 }
-// Fixed Level III image-product palettes below follow WSR-88D ROC ICD 2620003N (2009),
-// Sections 1.2.2 reflectivity, 2.2.2 velocity, and 3.2.2 spectrum width.
-// ROC notes that operational adaptation tables can vary by site/mode.
+// GR2Analyst 3 default base-reflectivity table, based on Gibson Ridge's
+// published ColorTables_300.pdf. The intervals are 10 dBZ wide.
+const GR2_BR_STOPS = [
+  [10,[164,164,255],[100,100,192]],
+  [20,[64,128,255],[32,64,128]],
+  [30,[0,255,0],[0,128,0]],
+  [40,[255,255,0],[255,128,0]],
+  [50,[255,0,0],[160,0,0]],
+  [60,[255,0,255],[128,0,128]],
+  [70,[255,255,255],[255,255,255]],
+  [80,[128,128,128],[128,128,128]]
+];
+function gr2ReflectivityColor(dbz){
+  if(!Number.isFinite(dbz)||dbz<10)return null;
+  if(dbz>=80)return "rgb(128,128,128)";
+  const index=Math.min(6,Math.floor((dbz-10)/10));
+  const [lower,start,end]=GR2_BR_STOPS[index];
+  const t=Math.max(0,Math.min(1,(dbz-lower)/10));
+  const rgb=start.map((channel,i)=>Math.round(channel+(end[i]-channel)*t));
+  return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+}
 export function radarColor(parsed,value){
   if(value===null || value===undefined)return null;
   const code=parsed?.product?.code;
+  if([19,20,21].includes(code)){
+    // Legacy precipitation-mode categories represent successive 5 dBZ bins.
+    // Clear-air mode uses the separate negative-to-positive category scale.
+    const dbz=parsed.product.mode===1
+      ? -26+(Math.max(1,Math.min(15,Math.round(value)))-1)*4
+      : 7.5+(Math.max(1,Math.min(15,Math.round(value)))-1)*5;
+    return gr2ReflectivityColor(dbz);
+  }
+  if([94,153].includes(code))return gr2ReflectivityColor(Number(value));
   if(code===165){
     const colors={0:"#000000",10:"#00a64a",20:"#8b6b42",30:"#a7e5ff",40:"#d4f0ff",50:"#f0ffff",60:"#00d9ed",70:"#0072ff",80:"#a800d9",90:"#a6d600",100:"#f2dc00",110:"#ff9700",120:"#e51c23",140:"#b0b0b0",150:"#ffffff"};
     return colors[value] || "#c7c7c7";
   }
   if([25,26,27,56].includes(code)){
     const colors=["#000000","#00e0ff","#0080ff","#320096","#00fb90","#00bb99","#008f00","#cdc99f","#767676","#f88700","#ffcf00","#ffff00","#ae0000","#d07000","#ff0000","#77007d"];
-    return colors[Math.max(0,Math.min(15,Math.round(value)))];
-  }
-  if([19,20,21].includes(code)){
-    const colors=["#000000","#9c9c9c","#767676","#ffaaad","#ee8c8c","#c97070","#00fb90","#00bb00","#ffff70","#d0d060","#ff6060","#da0000","#ae0000","#0000ff","#ffffff","#e700ff"];
     return colors[Math.max(0,Math.min(15,Math.round(value)))];
   }
   if([28,30].includes(code)){
@@ -320,14 +343,6 @@ export function radarColor(parsed,value){
     const v=Math.max(-63.5,Math.min(63,Number(value))),t=(v+63.5)/126.5;
     const a=t<.5?[0,224,255]:[255,207,0],b=t<.5?[0,143,0]:[255,0,0],u=t<.5?t*2:(t-.5)*2;
     const rgb=a.map((x,i)=>Math.round(x+(b[i]-x)*u));
-    return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-  }
-  if([94,153].includes(code)){
-    const stops=[[-10,[110,110,110]],[0,[120,120,120]],[5,[0,190,255]],[10,[0,130,255]],[15,[0,220,0]],[20,[0,160,0]],[25,[0,100,0]],[30,[255,255,0]],[35,[255,190,0]],[40,[255,120,0]],[45,[255,0,0]],[50,[200,0,0]],[55,[255,0,255]],[60,[150,0,180]],[65,[255,255,255]],[70,[180,180,180]]];
-    let left=stops[0],right=stops[stops.length-1];
-    for(let i=1;i<stops.length;i++){if(value<=stops[i][0]){left=stops[i-1];right=stops[i];break;}}
-    const t=Math.max(0,Math.min(1,(value-left[0])/(right[0]-left[0])));
-    const rgb=left[1].map((v,i)=>Math.round(v+(right[1][i]-v)*t));
     return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
   }
   const palette=["#172554","#1d4ed8","#06b6d4","#22c55e","#eab308","#f97316","#dc2626","#a855f7"];
