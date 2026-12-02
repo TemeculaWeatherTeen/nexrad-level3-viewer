@@ -290,6 +290,9 @@ export function decodeDisplayValue(parsed,raw){
   if([99,154].includes(code))return `${Number(raw).toFixed(1)} m/s`;
   return raw;
 }
+// Fixed Level III image-product palettes below follow WSR-88D ROC ICD 2620003N (2009),
+// Sections 1.2.2 reflectivity, 2.2.2 velocity, and 3.2.2 spectrum width.
+// ROC notes that operational adaptation tables can vary by site/mode.
 export function radarColor(parsed,value){
   if(value===null || value===undefined)return null;
   const code=parsed?.product?.code;
