@@ -1,0 +1,19 @@
+{
+  "name": "nexrad-level3-viewer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "nexrad-level-3-data": "^1.0.1"
+  },
+  "devDependencies": {
+    "vite": "^6.1.0",
+    "vite-plugin-node-polyfills": "^0.24.0"
+  }
+}
