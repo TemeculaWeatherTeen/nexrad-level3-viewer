@@ -21,7 +21,8 @@ A browser-based NEXRAD Level III archive viewer for historical radar analysis. F
 | 19–21 | N0R/N1R/N2R/N3R legacy base reflectivity | 16-level reflectivity categories and PPI |
 | 25, 27 | N0W and N0V/N1V/N2V/N3V legacy base velocity | 16-level velocity categories and PPI |
 | 28, 30 | NSP/NSW spectrum width | 8-level category PPI |
-| 56 | N0S/N1S/N2S/N3S storm-relative velocity | 16-level velocity categories and PPI |\n| 78–80 | N1P/N3P/NTP rainfall accumulation | 16-level category PPI plus tabular product parameters |
+| 56 | N0S/N1S/N2S/N3S storm-relative velocity | 16-level velocity categories and PPI |
+| 78–80 | N1P/N3P/NTP rainfall accumulation | 16-level category PPI plus tabular product parameters |
 | 94, 153 | Digital base reflectivity | Scaled dBZ radial PPI |
 | 99, 154 | Digital base velocity | Scaled m/s radial PPI |
 | 165 | Hydrometeor classification | Hydrometeor class PPI |
