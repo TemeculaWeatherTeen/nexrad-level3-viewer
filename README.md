@@ -7,7 +7,7 @@ A browser-based NEXRAD Level III archive viewer for historical radar analysis. F
 - Load individual Level III messages and ZIP, TAR, TAR.GZ, TGZ, and UNIX-compress `.Z` / `.tar.Z` archives.
 - Extract station, product, timestamp, elevation, VCP, and radar-site coordinates from message headers.
 - Decode the Level III message header, product description, symbology layers, radial packet code 16, and 16-level RLE radial packet AF1F.
-- Plot radial products on an interactive Leaflet map with OpenStreetMap basemap, radar-site marker, and range rings.
+- Plot radial products on an interactive Leaflet map with a MapTiler dark basemap, radar-site marker, and range rings.\n- Render the main geographic radar layer directly from radial bins using WebGL polar textures with nearest-neighbor sampling. The map does not fall back to PNG rendering; WebGL errors are shown in the interface.
 - Animate scans through a product/elevation-filtered timeline.
 - Import GeoJSON warning polygons, SPC outlooks, boundaries, and other user-supplied map overlays.
 - Compare four products or scans side-by-side; the panels follow the selected timeline time while retaining their individual product selections.
@@ -58,7 +58,7 @@ npm run preview
 
 The repository includes a GitHub Actions workflow at `.github/workflows/deploy.yml`. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**. Pushes to `main` will build and deploy the app.
 
-The Vite base path is configured for this repository name: `/nexrad-level3-viewer/`.
+The Vite base path is configured for this repository name: `/nexrad-level3-viewer/`.\n\nAdd a repository Actions secret named `VITE_MAPTILER_KEY` with your MapTiler public API key: **Settings → Secrets and variables → Actions → New repository secret**. Restrict the key in MapTiler to your GitHub Pages domain. The key is injected at build time and is not committed to the repository. For local development, create `.env.local` with `VITE_MAPTILER_KEY=your_key`.
 
 ## Using the KNKX 19 February 2005 archive
 
