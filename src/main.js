@@ -243,14 +243,18 @@ function updateOverlays(){
 }
 function renderLegend(parsed){
   const code=parsed.product.code;
-  if(code===165){
+  if([19,20,21].includes(code)){
+    $("legend").innerHTML='<b>BASE REFLECTIVITY · 16 LEVELS</b><span class="reflectivity-bar"></span><span>16-level category values; mode-specific dBZ ranges</span>';
+  }else if([25,26,27,56].includes(code)){
+    $("legend").innerHTML='<b>RADIAL VELOCITY · 16 LEVELS</b><span class="velocity-bar"></span><span>Negative = toward radar · Positive = away · knots categories</span>';
+  }else if([99,154].includes(code)){
+    $("legend").innerHTML='<b>DIGITAL VELOCITY · m/s</b><span class="velocity-bar"></span><span>Negative = toward radar · Positive = away</span>';
+  }else if(code===165){
     $("legend").innerHTML='<b>HYDROMETEOR CLASS</b><span class="legend-chip" style="--c:#00a64a">Biological</span><span class="legend-chip" style="--c:#8b6b42">Clutter/AP</span><span class="legend-chip" style="--c:#a7e5ff">Ice</span><span class="legend-chip" style="--c:#00d9ed">Rain</span><span class="legend-chip" style="--c:#f2dc00">Graupel</span><span class="legend-chip" style="--c:#e51c23">Hail</span>';
-  }else if(code===56){
-    $("legend").innerHTML='<b>STORM-RELATIVE VELOCITY</b><span class="velocity-bar"></span><span>Encoded 4-bit data levels (0–15); velocity units require product-specific scale metadata.</span>';
-  }else if(code===94){
-    $("legend").innerHTML='<b>REFLECTIVITY · dBZ</b><span class="reflectivity-bar"></span><span>−10</span><span>0</span><span>20</span><span>40</span><span>60+</span>';
+  }else if([94,153].includes(code)){
+    $("legend").innerHTML='<b>REFLECTIVITY · dBZ</b><span class="reflectivity-bar"></span><span>Actual digital reflectivity values</span>';
   }else{
-    $("legend").innerHTML=`<b>${escapeHtml(valueLabel(parsed).toUpperCase())}</b><span>Product-specific palette</span>`;
+    $("legend").innerHTML=`<b>${escapeHtml(valueLabel(parsed).toUpperCase())}</b><span>Product-specific encoding; see message details.</span>`;
   }
 }
 function toggleView(){
@@ -303,7 +307,7 @@ function clearFiles(){
   setStatus("File catalog cleared.");
 }
 function summarize(parsed){
-  return {header:parsed.header,product:parsed.product,radialPackets:parsed.radialPackets.map(p=>({packetCode:`0x${p.packetCode.toString(16)}`,encoding:p.encoding,firstBin:p.firstBin,numberBins:p.numberBins,rangeScaleKm:p.rangeScale,numberRadials:p.numberRadials,radials:p.radials.length,exampleRadial:p.radials[0]?{startAngle:p.radials[0].startAngle,angleDelta:p.radials[0].angleDelta,firstValues:p.radials[0].bins.slice(0,24)}:null})),warnings:parsed.warnings};
+  return {header:parsed.header,product:parsed.product,tabular:parsed.tabular||null,warnings:parsed.warnings,radialPackets:parsed.radialPackets.map(p=>({packetCode:`0x${p.packetCode.toString(16)}`,encoding:p.encoding,firstBin:p.firstBin,numberBins:p.numberBins,rangeScaleKm:p.rangeScale,numberRadials:p.numberRadials,radials:p.radials.length,exampleRadial:p.radials[0]?{startAngle:p.radials[0].startAngle,angleDelta:p.radials[0].angleDelta,firstValues:p.radials[0].bins.slice(0,24)}:null})),};
 }
 function downloadJson(){
   const file=state.files.find(f=>f.id===state.currentId);if(!file?.parsed)return;
