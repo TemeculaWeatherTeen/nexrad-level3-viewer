@@ -54,14 +54,13 @@ document.querySelector("#app").innerHTML = `
 </header>
 <main>
   <section class="intro">
-    <div><p class="eyebrow">RADAR DATA EXPLORER</p><h1>Level III Viewer</h1><p class="sub">Decode archived NEXRAD Level III messages, plot radial products on a geographic map, and animate historical scans.</p></div>
-    <div class="station-chip"><small>ARCHIVE WORKFLOW</small><b>KNKX · 19 FEB 2005</b><span>08:00–11:00 PST = 16:00–19:00 UTC</span></div>
+    <div><h1>Level III Viewer</h1><p class="sub">Load NEXRAD Level III radar files or a ZIP archive. Files are processed locally in your browser.</p></div>
   </section>
-  <section class="upload-panel" id="dropzone">
-    <div class="upload-icon">⇧</div><div class="upload-copy"><b>Drop radar files or an archive here</b><p>Level III files · ZIP · TAR · TAR.Z · GZIP</p></div>
-    <label class="primary-btn">Choose files<input id="fileInput" type="file" multiple accept=".zip,.gz,.tgz,.tar,.z,.Z,.n0r,.n0v,.n0q,.n0s,.n0h,*/*"></label>
-    <label class="secondary-btn geo-btn">Add GeoJSON overlay<input id="geoInput" type="file" accept=".geojson,.json,application/geo+json,application/json" multiple></label><button class="secondary-btn" id="clearBtn">Clear</button>
-    <div class="hint">Files stay on your device. Large archives may take a little time to unpack.</div>
+  <section class="upload-panel">
+    <input id="fileInput" type="file" multiple accept=".zip,.gz,.tgz,.tar,.z,.Z,.n0r,.n0v,.n0q,.n0s,.n0h,*/*">
+    <label for="geoInput">GeoJSON overlay:</label>
+    <input id="geoInput" type="file" accept=".geojson,.json,application/geo+json,application/json" multiple>
+    <button class="secondary-btn" id="clearBtn">Clear</button>
   </section>
   <div class="load-status" id="loadStatus" aria-live="polite">Ready for radar data.</div>
   <section class="controls">
@@ -98,12 +97,9 @@ document.querySelector("#app").innerHTML = `
 </main>
 <footer><span>NEXRAD LEVEL III VIEWER · OPEN SOURCE</span><span>Local browser processing · NOAA Level III format</span></footer>`;
 
-const fileInput=$("fileInput"), dropzone=$("dropzone");
+const fileInput=$("fileInput");
 $("geoInput").addEventListener("change",e=>loadGeoJSON([...e.target.files]));
 fileInput.addEventListener("change",e=>addFiles([...e.target.files]));
-dropzone.addEventListener("dragover",e=>{e.preventDefault();dropzone.classList.add("drag");});
-dropzone.addEventListener("dragleave",()=>dropzone.classList.remove("drag"));
-dropzone.addEventListener("drop",e=>{e.preventDefault();dropzone.classList.remove("drag");addFiles([...e.dataTransfer.files]);});
 $("clearBtn").addEventListener("click",clearFiles);
 $("search").addEventListener("input",renderList);
 $("productSelect").addEventListener("change",refreshFilters);
