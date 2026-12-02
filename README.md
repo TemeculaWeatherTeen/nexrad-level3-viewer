@@ -19,18 +19,18 @@ A browser-based NEXRAD Level III archive viewer for historical radar analysis. F
 | Product code | Common product | Current display |
 |---:|---|---|
 | 19–21 | N0R/N1R/N2R/N3R legacy base reflectivity | 16-level reflectivity categories and PPI |
-| 25–27 | N0V/N1V/N2V/N3V legacy base velocity | 16-level velocity categories and PPI |
-| 28–30 | Spectrum width | 16-level category PPI |
-| 56 | N0S/N1S/N2S/N3S storm-relative velocity | 16-level velocity categories and PPI |
+| 25, 27 | N0W and N0V/N1V/N2V/N3V legacy base velocity | 16-level velocity categories and PPI |
+| 28, 30 | NSP/NSW spectrum width | 8-level category PPI |
+| 56 | N0S/N1S/N2S/N3S storm-relative velocity | 16-level velocity categories and PPI |\n| 78–80 | N1P/N3P/NTP rainfall accumulation | 16-level category PPI plus tabular product parameters |
 | 94, 153 | Digital base reflectivity | Scaled dBZ radial PPI |
 | 99, 154 | Digital base velocity | Scaled m/s radial PPI |
 | 165 | Hydrometeor classification | Hydrometeor class PPI |
 
-The decoder also reads tabular text blocks when present, which is useful for products such as mesocyclone/storm information.
+The decoder also reads tabular text blocks when present, including the N1P, NTP, NHI, NST, and NTV products in the KNKX archive. Non-radial products remain available in the catalog and their tabular text can be inspected even when the graphical overlay is not yet rendered.
 
 ### Important format limitations
 
-Level III is a family of many product formats, not one uniform image format. This version does **not** yet render every possible NEXRAD Level III product. In particular, vector/symbol overlays, many raster products, all legacy 8-level products, and some newer dual-polarization products are not fully decoded. Unsupported packet types are reported as warnings rather than drawn as invented data.
+Level III is a family of many product formats, not one uniform image format. This version does **not** yet render every possible NEXRAD Level III product. In particular, vector/symbol overlays, many raster products (including composite reflectivity and layer products), VAD graphics, and some newer dual-polarization products are not fully decoded. The 8-level NSP/NSW spectrum-width radial products are decoded. Unsupported packet types are reported as warnings rather than drawn as invented data.
 
 For image-style legacy products, the 16-level color categories are shown using example ROC product-specification palettes. The reflectivity dBZ ranges and velocity thresholds can vary with operational mode and site adaptation, so category colors/labels are not a substitute for the original site-specific product legend. Digital reflectivity and digital velocity products use their encoded data scales.
 
@@ -62,21 +62,21 @@ The Vite base path is configured for this repository name: `/nexrad-level3-viewe
 ## Using the KNKX 19 February 2005 archive
 
 1. Open the viewer.
-2. Choose the daily `.tar.Z` archive or drop it onto the upload area.
+2. Choose the supplied ZIP archive or the daily `.tar.Z` archive and drop it onto the upload area. ZIP/TAR extraction filters out non-Level-III status text messages.
 3. Wait for the file catalog to populate.
 4. Choose the product code, for example `N0R`, `N0V`, or `N0S`.
 5. Choose an elevation if multiple tilts are present.
 6. Use the scan timeline and Play button to animate the selected product.
 7. Switch to Four-panel comparison to compare up to four loaded scans/products.
 
-The requested 08:00–11:00 PST interval corresponds to 16:00–19:00 UTC on 19 February 2005. The viewer uses timestamps embedded in the radar messages or archive filenames; verify the displayed UTC time against the archive inventory before interpreting a frame.
+The supplied `KNKX_20050219_1600-1900UTC_LevelIII.zip` contains 1,503 archive members: 1,479 `SDUS` Level III product messages, 23 `GSM` status messages, and a README. The status messages are filtered out during archive extraction. The Level III product files cover 16:02–18:59 UTC and include 37 product abbreviations. Most products have 42 scans; the RCM and N3P groups have fewer. The requested 08:00–11:00 PST interval corresponds to 16:00–19:00 UTC on 19 February 2005.
 
 ## Technical notes
 
 - Level III message fields are read big-endian.
 - Message offsets are resolved from the product-description block's halfword offsets.
 - Packet 16 radials preserve missing/range-folded bins and scale digital reflectivity/velocity values.
-- Packet AF1F run-length encodes 16-level radial image values. Its packet scale factor is a display-pixel scale, not a physical range; legacy product range resolution is selected by product code.
+- Packet AF1F run-length encodes 16-level radial image values; NSP/NSW use 8-level categories within the packet encoding. Its packet scale factor is a display-pixel scale, not a physical range; legacy product range resolution is selected by product code.
 - BZip2-compressed product payloads are decompressed before symbology parsing.
 - UNIX `.Z` archives are decompressed in-browser before TAR extraction.
 - Large daily archives can use substantial memory because extracted messages remain available for timeline playback. Clear the file catalog when finished.
