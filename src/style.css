@@ -20,3 +20,23 @@ main{max-width:1500px;margin:auto;padding:34px 26px 60px}.intro{display:flex;jus
 footer{border-top:1px solid #1b2b3e;padding:16px 26px;display:flex;justify-content:space-between;color:#60758d;font:8px 'DM Mono';letter-spacing:1px}[hidden]{display:none!important}
 @media(max-width:1050px){.workspace{grid-template-columns:250px minmax(0,1fr)}.radar-stage{min-height:420px}.control-group.toggles{margin-left:0}}
 @media(max-width:760px){main{padding:22px 10px 40px}.intro{display:block}.station-chip{margin-top:15px}.upload-panel{flex-wrap:wrap;padding-bottom:24px}.primary-btn{margin-left:0}.hint{position:static;width:100%}.workspace{grid-template-columns:1fr}.sidebar{min-height:180px}.file-list{max-height:250px}.radar-stage{height:100vw;min-height:360px;max-height:560px}.meta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.controls{gap:8px}.control-group{flex:1;min-width:130px}.quad-stage{grid-template-columns:1fr}.data-toolbar{align-items:flex-start;flex-direction:column}.timeline-controls{gap:5px}.timeline-controls input{min-width:50px}footer{gap:8px;flex-direction:column}}
+
+
+/* Keep the archive picker plain and use the browser's native file control. */
+.upload-panel{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+  padding:8px 0 14px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+}
+.upload-panel input[type="file"]{
+  max-width:100%;
+}
+.upload-panel label{
+  color:#9aabc0;
+  font-size:11px;
+}
