@@ -95,7 +95,11 @@ export function uncompressUnixZ(input) {
   const resetGroup = () => { group = null; codeIndex = 0; };
 
   let code = readCode();
-  if (code < 0) return new Uint8Array();
+  if (blockMode && code === clearCode) {
+    resetGroup();
+    code = readCode();
+  }
+  if (code < 0 || code >= 256) throw new Error("Invalid first LZW code in UNIX .Z stream.");
   oldCode = code;
   finalChar = code & 255;
   append(finalChar);
