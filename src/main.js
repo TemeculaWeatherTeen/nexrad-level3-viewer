@@ -363,9 +363,20 @@ function clearFiles(){
 function summarize(parsed){
   return {header:parsed.header,product:parsed.product,tabular:parsed.tabular||null,warnings:parsed.warnings,radialPackets:parsed.radialPackets.map(p=>({packetCode:`0x${p.packetCode.toString(16)}`,encoding:p.encoding,firstBin:p.firstBin,numberBins:p.numberBins,rangeScaleKm:p.rangeScale,numberRadials:p.numberRadials,radials:p.radials.length,exampleRadial:p.radials[0]?{startAngle:p.radials[0].startAngle,angleDelta:p.radials[0].angleDelta,firstValues:p.radials[0].bins.slice(0,24)}:null})),};
 }
+function exportDecoded(parsed){
+  return {
+    header:parsed.header,product:parsed.product,tabular:parsed.tabular,warnings:parsed.warnings,
+    radialPackets:parsed.radialPackets.map(packet=>({
+      packetCode:packet.packetCode,encoding:packet.encoding,firstBin:packet.firstBin,numberBins:packet.numberBins,
+      iSweepCenter:packet.iSweepCenter,jSweepCenter:packet.jSweepCenter,rangeScaleKm:packet.rangeScale,
+      packetScale:packet.packetScale,numberRadials:packet.numberRadials,
+      radials:packet.radials.map(radial=>({startAngle:radial.startAngle,angleDelta:radial.angleDelta,bins:Array.from(radial.bins),raw:Array.from(radial.raw)}))
+    }))
+  };
+}
 function downloadJson(){
   const file=state.files.find(f=>f.id===state.currentId);if(!file?.parsed)return;
-  const blob=new Blob([JSON.stringify(summarize(file.parsed),null,2)],{type:"application/json"});
+  const blob=new Blob([JSON.stringify(exportDecoded(file.parsed),null,2)],{type:"application/json"});
   downloadBlob(blob,`${safeName(file.name)}.json`);
 }
 function downloadPng(){
