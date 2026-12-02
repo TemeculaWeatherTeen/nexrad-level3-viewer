@@ -1,0 +1,271 @@
+import bzip from "seek-bzip";
+
+const PRODUCT_NAMES = {
+  56: "Storm-relative velocity", 58: "Storm tracking", 59: "Hail index",
+  61: "Tornado vortex signature", 62: "Storm structure", 78: "One-hour precipitation",
+  80: "Storm-total precipitation", 94: "Digital base reflectivity", 141: "Mesocyclone",
+  165: "Hydrometeor classification", 170: "Digital one-hour accumulation",
+  172: "Digital storm-total precipitation", 177: "Hybrid hydrometeor classification",
+};
+const HCA = {
+  0:"Below threshold",10:"Biological",20:"Ground clutter / AP",30:"Ice crystals",
+  40:"Dry snow",50:"Wet snow",60:"Light/moderate rain",70:"Heavy rain",
+  80:"Big drops",90:"Graupel",100:"Hail",110:"Large hail",120:"Giant hail",
+  140:"Unknown",150:"Range folded"
+};
+
+export function parseLevel3(input) {
+  let bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  if (bytes.length < 150) throw new Error("File is too short to contain a complete NEXRAD Level III header.");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const i16 = o => view.getInt16(o, false);
+  const u16 = o => view.getUint16(o, false);
+  const i32 = o => view.getInt32(o, false);
+  const text = (a,b) => new TextDecoder("ascii").decode(bytes.subarray(a,b)).replace(/\0/g,"").trim();
+  const fileType = text(0,6);
+  if (!fileType.startsWith("SDUS")) throw new Error(`Not a supported NEXRAD Level III message: ${fileType || "unknown header"}`);
+  const header = {
+    fileType, radarId:text(7,11), ddhhmm:text(12,18), product:text(21,24), site3:text(24,27),
+    messageCode:i16(30), julianDate:i16(32), messageSeconds:i32(34), messageLength:i32(38),
+    source:u16(42), destination:u16(44), blockCount:i16(46)
+  };
+  const pd = 48;
+  if (i16(pd) !== -1) throw new Error("Invalid product-description block divider.");
+  const product = {
+    latitude:i32(pd+2)/1000, longitude:i32(pd+6)/1000, radarHeightM:i16(pd+10),
+    code:i16(pd+12), mode:i16(pd+14), vcp:i16(pd+16), sequenceNumber:i16(pd+18),
+    volumeScanNumber:i16(pd+20), volumeScanDate:i16(pd+22), volumeScanSeconds:i32(pd+24),
+    productDate:i16(pd+28), productSeconds:i32(pd+30), elevationNumber:i16(pd+38),
+    version:bytes[pd+88], spotBlank:bytes[pd+89],
+    symbologyOffset:u32(view,pd+90), graphicOffset:u32(view,pd+94), tabularOffset:u32(view,pd+98),
+    abbreviation:header.product, description:PRODUCT_NAMES[i16(pd+12)] || `Product ${i16(pd+12)}`
+  };
+
+  // Product-dependent fields (Build 19-compatible fields used by common digital products).
+  if (product.code === 94) {
+    product.elevationAngle=i16(pd+40)/10;
+    product.plot={minimumDataValue:i16(pd+42)/10,dataIncrement:i16(pd+44)/10,dataLevels:i16(pd+46)};
+    product.maxReflectivity=i16(pd+80);
+    product.compressionMethod=i16(pd+82);
+    product.uncompressedSize=u32(view,pd+84);
+  } else if (product.code === 165) {
+    product.elevationAngle=i16(pd+40)/10;
+    product.compressionMethod=i16(pd+82);
+    product.uncompressedSize=u32(view,pd+84);
+    product.plot={maxDataValue:150};
+  } else if (product.code === 56) {
+    product.elevationAngle=i16(pd+40)/10;
+    product.maxNegativeVelocity=i16(pd+74);
+    product.maxPositiveVelocity=i16(pd+76);
+    product.averageStormSpeed=i16(pd+84)/10;
+    product.averageStormDirection=i16(pd+86)/10;
+  } else {
+    product.elevationAngle=i16(pd+40)/10;
+  }
+
+  // Compressed Level III product payloads use BZip2 after the product-description block.
+  if (product.compressionMethod > 0) {
+    try {
+      const decoded = bzip.decode(bytes.subarray(pd+102));
+      const joined = new Uint8Array(pd+102+decoded.length);
+      joined.set(bytes.subarray(0,pd+102));
+      joined.set(decoded,pd+102);
+      bytes = joined;
+    } catch (error) {
+      throw new Error(`BZip2 product decompression failed: ${error.message}`);
+    }
+  }
+
+  const dataView = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const readS = o => dataView.getInt16(o,false);
+  const readU = o => dataView.getUint16(o,false);
+  const readI = o => dataView.getInt32(o,false);
+  const symOffset = 30 + product.symbologyOffset*2;
+  const result = { header, product, radialPackets:[], graphic:null, tabular:null, warnings:[] };
+
+  if (product.symbologyOffset > 0 && symOffset+10 <= bytes.length) {
+    let p=symOffset;
+    const divider=readS(p), blockId=readS(p+2), blockLength=readI(p+4), layers=readS(p+8);
+    p+=10;
+    if (divider!==-1) throw new Error(`Invalid symbology divider: ${divider}`);
+    if (blockId!==1) {
+      result.warnings.push(`Symbology block ID ${blockId} is text/undocumented; retained as metadata only.`);
+    } else {
+      for(let layer=0;layer<layers && p+6<=bytes.length;layer++){
+        const layerStart=p, layerDivider=readS(p), layerLength=readI(p+2);
+        p+=6;
+        if(layerDivider!==-1 || layerLength<6 || layerStart+layerLength>bytes.length){
+          result.warnings.push(`Layer ${layer+1} has an invalid length or divider.`); break;
+        }
+        const layerEnd=layerStart+layerLength;
+        while(p+2<=layerEnd){
+          const packetCode=readU(p);
+          if(packetCode===16){
+            const packet=parseDigitalRadial(dataView,p,product);
+            result.radialPackets.push(packet); p=packet.endOffset;
+          }else if(packetCode===0xaf1f){
+            const packet=parseRleRadial(dataView,p);
+            result.radialPackets.push(packet); p=packet.endOffset;
+          }else{
+            result.warnings.push(`Packet 0x${packetCode.toString(16).padStart(4,"0")} is not decoded by this viewer yet.`);
+            break;
+          }
+        }
+        p=layerEnd;
+      }
+    }
+  } else if (product.symbologyOffset > 0) {
+    result.warnings.push("Symbology offset points outside the file.");
+  }
+  if (!result.radialPackets.length) result.warnings.push("No supported radial data packet was found. This product may be tabular, vector, legacy, or not yet supported.");
+  return result;
+}
+
+function u32(view,o){return view.getUint32(o,false);}
+function parseDigitalRadial(view,offset,product){
+  let p=offset;
+  const code=view.getUint16(p,false);p+=2;
+  const firstBin=view.getInt16(p,false);p+=2;
+  const numberBins=view.getInt16(p,false);p+=2;
+  const iSweepCenter=view.getInt16(p,false);p+=2;
+  const jSweepCenter=view.getInt16(p,false);p+=2;
+  const rangeScale=view.getInt16(p,false)/1000;p+=2;
+  const numberRadials=view.getInt16(p,false);p+=2;
+  const radials=[];
+  for(let r=0;r<numberRadials && p+6<=view.byteLength;r++){
+    const bytesInRadial=view.getInt16(p,false);p+=2;
+    const startAngle=view.getInt16(p,false)/10;p+=2;
+    const angleDelta=view.getInt16(p,false)/10;p+=2;
+    if(bytesInRadial<0 || p+bytesInRadial>view.byteLength) throw new Error("Radial packet overruns the message.");
+    const raw=new Uint8Array(numberBins);
+    const count=Math.min(numberBins,bytesInRadial);
+    for(let i=0;i<count;i++) raw[i]=view.getUint8(p+i);
+    p+=bytesInRadial;
+    const bins=raw.map(value=>{
+      if(product.code===94){
+        if(value<=1)return null;
+        return product.plot.minimumDataValue + value*product.plot.dataIncrement;
+      }
+      if(product.code===165) return value;
+      return value;
+    });
+    radials.push({startAngle,angleDelta,bins,raw});
+  }
+  return {packetCode:code,firstBin,numberBins,iSweepCenter,jSweepCenter,rangeScale,numberRadials,radials,endOffset:p,encoding:"digital"};
+}
+function parseRleRadial(view,offset){
+  let p=offset;
+  const code=view.getUint16(p,false);p+=2;
+  const firstBin=view.getInt16(p,false);p+=2;
+  const numberBins=view.getInt16(p,false);p+=2;
+  const iSweepCenter=view.getInt16(p,false);p+=2;
+  const jSweepCenter=view.getInt16(p,false);p+=2;
+  const rangeScale=view.getInt16(p,false)/1000;p+=2;
+  const numberRadials=view.getInt16(p,false);p+=2;
+  const radials=[];
+  for(let r=0;r<numberRadials && p+6<=view.byteLength;r++){
+    const rleLength=view.getInt16(p,false)*2;p+=2;
+    const startAngle=view.getInt16(p,false)/10;p+=2;
+    const angleDelta=view.getInt16(p,false)/10;p+=2;
+    if(rleLength<0 || p+rleLength>view.byteLength) throw new Error("RLE radial packet overruns the message.");
+    const bins=[];
+    for(let i=0;i<rleLength;i++){
+      const value=view.getUint8(p+i),run=value>>4,level=value&15;
+      for(let n=0;n<run;n++) bins.push(level);
+    }
+    p+=rleLength;
+    radials.push({startAngle,angleDelta,bins:bins.slice(0,numberBins),raw:bins.slice(0,numberBins)});
+  }
+  return {packetCode:code,firstBin,numberBins,iSweepCenter,jSweepCenter,rangeScale,numberRadials,radials,endOffset:p,encoding:"rle4"};
+}
+
+export function flattenRadials(parsed){
+  return parsed?.radialPackets?.flatMap(packet=>packet.radials||[])||[];
+}
+export function productLabel(parsed){
+  return parsed?.product?.description || parsed?.header?.product || "Unknown product";
+}
+export function valueLabel(parsed){
+  const code=parsed?.product?.code;
+  if(code===94)return "Reflectivity (dBZ)";
+  if(code===165)return "Hydrometeor class";
+  if(code===56)return "Storm-relative velocity (encoded Level III bins)";
+  return parsed?.header?.product || "Encoded Level III value";
+}
+export function decodeDisplayValue(parsed,raw){
+  const code=parsed?.product?.code;
+  if(raw===null || raw===undefined)return null;
+  if(code===165)return HCA[raw] || `Class ${raw}`;
+  if(code===56)return `Level ${raw}`;
+  return raw;
+}
+export function radarColor(parsed,value){
+  if(value===null || value===undefined)return null;
+  const code=parsed?.product?.code;
+  if(code===165){
+    const colors={0:"#000000",10:"#00a64a",20:"#8b6b42",30:"#a7e5ff",40:"#d4f0ff",50:"#f0ffff",60:"#00d9ed",70:"#0072ff",80:"#a800d9",90:"#a6d600",100:"#f2dc00",110:"#ff9700",120:"#e51c23",140:"#b0b0b0",150:"#ffffff"};
+    return colors[value] || "#c7c7c7";
+  }
+  if(code===56){
+    const colors=["#8d40a8","#7043c0","#3b64db","#318dd9","#29b8cb","#45c6a2","#8bcf75","#d6d65d","#f3d64e","#f3a348","#e97948","#d94b55","#bd3d70","#963f84","#783d90","#58306f"];
+    return colors[Math.max(0,Math.min(15,Math.round(value)))];
+  }
+  if(code===94){
+    const stops=[
+      [-10,[110,110,110]],[0,[120,120,120]],[5,[0,190,255]],[10,[0,130,255]],
+      [15,[0,220,0]],[20,[0,160,0]],[25,[0,100,0]],[30,[255,255,0]],
+      [35,[255,190,0]],[40,[255,120,0]],[45,[255,0,0]],[50,[200,0,0]],
+      [55,[255,0,255]],[60,[150,0,180]],[65,[255,255,255]],[70,[180,180,180]]
+    ];
+    let left=stops[0],right=stops[stops.length-1];
+    for(let i=1;i<stops.length;i++){if(value<=stops[i][0]){left=stops[i-1];right=stops[i];break;}}
+    const t=Math.max(0,Math.min(1,(value-left[0])/(right[0]-left[0])));
+    const c=left[1].map((v,i)=>Math.round(v+(right[1][i]-v)*t));
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
+  }
+  const palette=["#172554","#1d4ed8","#06b6d4","#22c55e","#eab308","#f97316","#dc2626","#a855f7"];
+  return palette[Math.max(0,Math.min(7,Math.floor(Number(value)||0)))];
+}
+
+export function drawPpi(canvas,parsed,options={}){
+  const size=options.size||900,ctx=canvas.getContext("2d");
+  canvas.width=size;canvas.height=size;
+  ctx.clearRect(0,0,size,size);
+  const packets=parsed?.radialPackets||[];
+  if(!packets.length)return {rangeKm:0,radials:0};
+  const packet=packets[0],cx=size/2,cy=size/2,padding=8;
+  const rangeKm=Math.max(1,(packet.firstBin+packet.numberBins)*packet.rangeScale);
+  const radius=size/2-padding,pxPerKm=radius/rangeKm;
+  ctx.save();
+  ctx.translate(0,0);
+  for(const radial of packet.radials){
+    const bins=radial.bins||[];
+    const a0=(radial.startAngle-90)*Math.PI/180;
+    const delta=(Math.abs(radial.angleDelta)||1)*Math.PI/180;
+    for(let i=0;i<bins.length;i++){
+      const color=radarColor(parsed,bins[i]);
+      if(!color)continue;
+      const r0=Math.max(0,(packet.firstBin+i)*packet.rangeScale*pxPerKm);
+      const r1=(packet.firstBin+i+1)*packet.rangeScale*pxPerKm;
+      const a1=a0+delta;
+      ctx.beginPath();ctx.moveTo(cx+Math.cos(a0)*r0,cy+Math.sin(a0)*r0);
+      ctx.lineTo(cx+Math.cos(a0)*r1,cy+Math.sin(a0)*r1);
+      ctx.arc(cx,cy,r1,a0,a1,false);
+      ctx.lineTo(cx+Math.cos(a1)*r0,cy+Math.sin(a1)*r0);
+      if(r0>0)ctx.arc(cx,cy,r0,a1,a0,true);
+      ctx.closePath();ctx.fillStyle=color;ctx.fill();
+    }
+  }
+  ctx.restore();
+  return {rangeKm,radials:packet.radials.length};
+}
+
+export function formatProductTimestamp(parsed){
+  const p=parsed?.product;
+  if(!p)return null;
+  const day=Number(p.productDate);
+  const seconds=Number(p.productSeconds);
+  if(!Number.isFinite(day)||!Number.isFinite(seconds)||day<=0)return null;
+  const date=new Date(Date.UTC(1970,0,1)+(day-1)*86400000+seconds*1000);
+  return Number.isNaN(date.getTime())?null:date.toISOString();
+}
