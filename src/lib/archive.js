@@ -14,7 +14,7 @@ export function loadArchive(name, input) {
   if (lower.endsWith(".zip")) {
     const entries = unzipSync(bytes);
     return Object.entries(entries)
-      .filter(([path]) => isCandidate(path))
+      .filter(([path, data]) => isCandidate(path) && isLevel3Payload(data))
       .map(([path, data]) => ({ name: path.split("/").pop(), path, bytes: data }));
   }
   if (lower.endsWith(".tar") || isTar(bytes)) return readTar(bytes);
@@ -43,7 +43,7 @@ export function readTar(bytes) {
   return files;
 }
 
-function isCandidate(path) {
+function isLevel3Payload(data) { return data.length >= 4 && data[0]===0x53 && data[1]===0x44 && data[2]===0x55 && data[3]===0x53; }\n\nfunction isCandidate(path) {
   return !!path && !path.endsWith("/") && !path.includes("/__MACOSX/") &&
     !path.endsWith(".DS_Store") && !path.endsWith("._") &&
     !/\.(txt|xml|json|html|pdf)$/i.test(path);
