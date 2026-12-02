@@ -36,14 +36,17 @@ export function readTar(bytes) {
     const start = offset + 512;
     if (size < 0 || start + size > bytes.length) throw new Error(`Invalid TAR entry size for ${path || "(unnamed)"}`);
     if (name && size && (type === "0" || type === "\0") && isCandidate(path)) {
-      files.push({ name: path.split("/").pop(), path, bytes: bytes.slice(start, start + size) });
+      const payload=bytes.subarray(start,start+size);
+      if(isLevel3Payload(payload))files.push({ name: path.split("/").pop(), path, bytes: payload.slice() });
     }
     offset = start + Math.ceil(size / 512) * 512;
   }
   return files;
 }
 
-function isLevel3Payload(data) { return data.length >= 4 && data[0]===0x53 && data[1]===0x44 && data[2]===0x55 && data[3]===0x53; }\n\nfunction isCandidate(path) {
+function isLevel3Payload(data) { return data.length >= 4 && data[0]===0x53 && data[1]===0x44 && data[2]===0x55 && data[3]===0x53; }
+
+function isCandidate(path) {
   return !!path && !path.endsWith("/") && !path.includes("/__MACOSX/") &&
     !path.endsWith(".DS_Store") && !path.endsWith("._") &&
     !/\.(txt|xml|json|html|pdf)$/i.test(path);
